@@ -1,0 +1,74 @@
+// Microphone, plus cutting the sound into pieces at natural pauses.
+const RATE = 16000, BLOCK = 1600;            // blocks are 100 ms
+const MIN = 40, MAX = 120, PAUSE = 4;        // 4 s, 12 s, 0.4 s, in blocks
+export const WINDOW = 28 * RATE;             // Whisper reads at most 30 s at a time
+
+export class Chunker {
+  constructor(onPiece) { this.onPiece = onPiece; this.blocks = []; this.levels = []; this.floor = 0.01; this.quiet = 0; }
+  push(block) {
+    let sum = 0;
+    for (const s of block) sum += s * s;
+    const level = Math.sqrt(sum / block.length);
+    // The floor follows the room: drops quickly, rises slowly.
+    this.floor += (level - this.floor) * (level < this.floor ? 0.2 : 0.004);
+    this.blocks.push(block); this.levels.push(level);
+    this.quiet = level < Math.max(this.floor * 2, 0.002) ? this.quiet + 1 : 0;
+    if (this.blocks.length >= MIN && this.quiet >= PAUSE) this.cut(this.blocks.length);
+    else if (this.blocks.length >= MAX) {
+      // No pause: cut at the softest moment in the last 3 seconds.
+      let best = this.levels.length - 1;
+      for (let i = this.levels.length - 30; i < this.levels.length; i++) if (this.levels[i] < this.levels[best]) best = i;
+      this.cut(best + 1);
+    }
+    return level;
+  }
+  cut(n) {
+    const blocks = this.blocks.splice(0, n), levels = this.levels.splice(0, n);
+    this.quiet = 0;
+    const loud = levels.filter((l) => l > Math.max(this.floor * 2, 0.002)).length;
+    if (loud < 3) return;                    // under 0.3 s of sound: nothing was said
+    this.onPiece(join(blocks));
+  }
+  flush() { if (this.blocks.length) this.cut(this.blocks.length); }
+}
+
+export function join(parts) {
+  const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+export class Microphone {
+  constructor({ onBlock, onLost }) { this.onBlock = onBlock; this.onLost = onLost; }
+  async start() {
+    this.stopped = false;
+    // Phone-call noise removal cuts off a voice coming from far away, so it stays off.
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 },
+    });
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      await this.ctx.audioWorklet.addModule(new URL('./recorder-worklet.js', import.meta.url));
+      if (this.stopped) return this.stop();
+      const node = new AudioWorkletNode(this.ctx, 'recorder', { numberOfInputs: 1, numberOfOutputs: 1 });
+      node.port.onmessage = (e) => { if (!this.stopped) this.onBlock(e.data); };
+      const silent = this.ctx.createGain();
+      silent.gain.value = 0;
+      this.ctx.createMediaStreamSource(this.stream).connect(node).connect(silent).connect(this.ctx.destination);
+      this.stream.getAudioTracks()[0].onended = () => { if (!this.stopped) this.onLost(); };
+      await this.ctx.resume();
+    } catch (e) { await this.stop(); throw e; }
+  }
+  /** Phone calls and the lock screen pause the sound. True if it is running again. */
+  async wake() {
+    if (this.stream?.getAudioTracks()[0]?.readyState !== 'live') return false;
+    if (this.ctx.state !== 'running') await this.ctx.resume().catch(() => {});
+    return this.ctx.state === 'running';
+  }
+  async stop() {
+    this.stopped = true;
+    this.stream?.getTracks().forEach((t) => t.stop());
+    if (this.ctx && this.ctx.state !== 'closed') await this.ctx.close().catch(() => {});
+  }
+}

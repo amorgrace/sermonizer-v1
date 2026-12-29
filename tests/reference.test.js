@@ -1,0 +1,76 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { findReferences, formatRef, Follower, BOOKS } from '../js/reference.js';
+
+const bible = JSON.parse(readFileSync(new URL('../data/kjv.json', import.meta.url)));
+const size = (b, c) => (c === undefined ? bible[b].length : bible[b][c - 1]?.length ?? 0);
+const read = (text, ctx = null) => findReferences(text, ctx, size).refs.map(formatRef).join(', ');
+const john3 = { book: BOOKS.indexOf('John'), chapter: 3 };
+
+const cases = {
+  'John chapter 3 verse 16': 'John 3:16',
+  'Open your Bibles to John 3:16.': 'John 3:16',
+  'John three sixteen': 'John 3:16',
+  'John 316': 'John 3:16',
+  'the gospel of John, chapter three, from verse sixteen': 'John 3:16',
+  'Romans 8 28': 'Romans 8:28',
+  'Romans 828': 'Romans 8:28',
+  "Paul's letter, Roman chapter 8 verse 1": 'Romans 8:1',
+  'Psalm 23': 'Psalm 23',
+  'Psalms 119 verse 105': 'Psalm 119:105',
+  'Psalm one nineteen verse one hundred and five': 'Psalm 119:105',
+  'Psalm 23, verse 4 to 6': 'Psalm 23:4–6',
+  'First Corinthians 13, 4-7': '1 Corinthians 13:4–7',
+  '1st Corinthians chapter 13 verses 4 through 7': '1 Corinthians 13:4–7',
+  '2 Timothy 3 verse 16 and 17': '2 Timothy 3:16–17',
+  'the second book of Kings chapter 5': '2 Kings 5',
+  'second Chronicles seven fourteen': '2 Chronicles 7:14',
+  'one John 1 verse 9': '1 John 1:9',
+  '3 John verse 2': '3 John 1:2',
+  'Jude verse 24': 'Jude 1:24',
+  'Song of Solomon 2 verse 4': 'Song of Solomon 2:4',
+  'Isaiah 53:5 and Romans 8, 1 Corinthians 13': 'Isaiah 53:5, Romans 8, 1 Corinthians 13',
+  'Acts 2 38, then Mark 16:15': 'Acts 2:38, Mark 16:15',
+  'Numbers chapter 6 verse 24': 'Numbers 6:24',
+  'Habakuk 2 verse 2': 'Habakkuk 2:2',
+  'Revelations 3 20': 'Revelation 3:20',
+  // Not references
+  'I need a job 2 times a week': '',
+  'The numbers 10 and 20 came up': '',
+  'John one day went to the river': '',
+  'My brother James said to Peter': '',
+  'We have 3 services and 16 ushers': '',
+  'John chapter 45': '',
+  'verse 7': '',
+};
+for (const [heard, expected] of Object.entries(cases)) {
+  test(heard, () => assert.equal(read(heard), expected));
+}
+
+test('a bare verse uses the chapter already called', () => {
+  assert.equal(read('look at verse 17', john3), 'John 3:17');
+  assert.equal(read('go to chapter 4 verse 24', john3), 'John 4:24');
+  assert.equal(read('and verse 90', john3), '');
+});
+
+test('follows a sermon in pieces without repeating', () => {
+  const f = new Follower(size);
+  const hear = (x) => f.hear(x).map(formatRef);
+  assert.deepEqual(hear('Turn with me to the book of Romans'), []);
+  assert.deepEqual(hear('chapter 8.'), ['Romans 8']);
+  assert.deepEqual(hear('We will read from verse 28.'), ['Romans 8:28']);
+  assert.deepEqual(hear('And we know that all things work together'), []);
+  assert.deepEqual(hear('Now verse 31, what shall we say. First Corinthians'), ['Romans 8:31']);
+  assert.deepEqual(hear('13 verse 4'), ['1 Corinthians 13:4']);
+  assert.deepEqual(hear('love is patient. John 3'), ['John 3']);
+  assert.deepEqual(hear('16, for God so loved the world'), ['John 3:16']);
+  assert.deepEqual(hear('Amen. Somebody shout amen.'), []);
+  assert.deepEqual(hear('verse 17'), ['John 3:17']);
+});
+
+test('opening a verse by hand moves the place', () => {
+  const f = new Follower(size);
+  f.moveTo({ book: BOOKS.indexOf('Ruth'), chapter: 1 });
+  assert.deepEqual(f.hear('verse 16').map(formatRef), ['Ruth 1:16']);
+});

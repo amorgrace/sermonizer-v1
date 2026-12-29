@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sermonizer</title>
+<meta name="description" content="Listens to a sermon and shows each Bible verse the pastor calls.">
+<meta name="theme-color" content="#f1e8d9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1512" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sermonizer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="ribbon" id="ribbon" aria-hidden="true"></div>
+
+<header>
+  <h1>Sermonizer</h1>
+  <div class="versions" role="group" aria-label="Bible version">
+    <button type="button" data-version="kjv" aria-pressed="true">KJV</button>
+    <button type="button" data-version="bsb" aria-pressed="false">BSB</button>
+  </div>
+</header>
+
+<main id="main">
+  <section id="welcome">
+    <p class="lead">Press the button when the sermon starts. When the pastor calls a verse, it opens here.</p>
+    <p class="note" id="install" hidden>First, put this on your home screen: tap <b>Share</b>, then <b>Add to Home Screen</b>. Open it from the new icon before you download the listener.</p>
+    <p class="note">The sermon stays on your phone. It is not recorded or sent anywhere.</p>
+  </section>
+
+  <article id="stage" aria-live="polite" hidden>
+    <h2 id="ref"></h2>
+    <div id="text"></div>
+    <nav class="steps" aria-label="Move around">
+      <button type="button" id="prev">Previous</button>
+      <button type="button" id="whole">Chapter</button>
+      <button type="button" id="next">Next</button>
+    </nav>
+  </article>
+
+  <section id="called" hidden>
+    <div class="called-head"><h3>Called so far</h3><button type="button" id="clear">Clear</button></div>
+    <ol id="list"></ol>
+  </section>
+
+  <details id="settings">
+    <summary>Listener settings</summary>
+    <label><input type="radio" name="model" value="base"> <span><b>Sharper</b> Hears better. About 80 MB.</span></label>
+    <label><input type="radio" name="model" value="tiny"> <span><b>Lighter</b> Faster, but misses more. About 45 MB.</span></label>
+    <p class="note" id="speed"></p>
+  </details>
+</main>
+
+<footer>
+  <details id="heard"><summary><span id="heard-last"></span></summary><div id="heard-all"></div></details>
+  <p id="status" role="status"></p>
+  <progress id="progress" max="1" value="0" hidden></progress>
+  <div class="controls">
+    <form id="find">
+      <input id="query" type="text" placeholder="Type a verse" aria-label="Type a verse, such as John 3:16" autocomplete="off" autocapitalize="words" enterkeyhint="go">
+    </form>
+    <button type="button" id="listen">Start listening</button>
+  </div>
+</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
