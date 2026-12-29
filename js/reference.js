@@ -201,8 +201,9 @@ export function findReferences(text, context, size) {
   let ctx = context ? { ...context } : null;
   const chapterOk = (b, c) => c >= 1 && c <= size(b);
   const verseOk = (b, c, v) => v >= 1 && v <= size(b, c);
-  const add = (start, stop, book, chapter, verse, end) => {
-    refs.push({ book, chapter, verse, end: end ?? verse, start, stop });
+  const add = (start, stop, book, chapter, verse, end, guessed = false) => {
+    // guessed: the book was not named here, it comes from the last place called
+    refs.push({ book, chapter, verse, end: end ?? verse, start, stop, guessed });
     ctx = { book, chapter };
   };
 
@@ -210,7 +211,12 @@ export function findReferences(text, context, size) {
   const readVerses = (i, book, chapter) => {
     const first = readBook(t, i) ? null : readNumber(t, i); // "Romans 8, 1 Corinthians 13"
     if (!first || !verseOk(book, chapter, first[0])) return null;
-    let [verse, next] = first, end = verse;
+    let [verse, next] = first;
+    // "20 9" is how "twenty nine" can come out
+    if (verse >= 20 && verse % 10 === 0 && /^[1-9]$/.test(t[next]) && verseOk(book, chapter, verse + Number(t[next])) && !readBook(t, next)) {
+      verse += Number(t[next]); next++;
+    }
+    let end = verse;
     const joiner = t[next];
     if (['to', 'dash', 'through', 'till', 'until', 'and'].includes(joiner)) {
       let j = next + 1;
@@ -242,16 +248,22 @@ export function findReferences(text, context, size) {
         if (v && !nextIsVerse && (saidVerse || !strict)) { add(i, v.next, book, 1, v.verse, v.end); i = v.next; continue; }
       }
 
+      // "Revelation to 29": the "two" was written as "to"
+      if ((t[j] === 'to' || t[j] === 'too') && isNumber(t[j + 1]) && !isNumber(t[found.next - 2])) t[j] = 'two';
       const num = readBook(t, j) ? null : readNumber(t, j);
       if (num) {
         let [chapter, next, digits] = num;
         let k = skipFiller(t, next);
-        // "Romans 8-28" is 8:28, but "Genesis 1-3" is left as a chapter.
-        const dashed = t[k] === 'dash' && Number(t[k + 1]) >= 10;
+        // "Romans 8-28" is 8:28 and "Revelation 2 to 29" is 2:29 (there is no chapter 29),
+        // but "Genesis 1-3" and "Genesis 1 to 11" are left as chapters.
+        const after = !saidChapter && (t[k] === 'dash' || t[k] === 'to') ? readNumber(t, k + 1)?.[0] : 0;
+        const dashed = after > size(book) || (t[k] === 'dash' && after >= 10);
         const saidVerse = isVerseWord(t[k]) || dashed;
         if (chapterOk(book, chapter)) {
           const v = readVerses(saidVerse ? skipFiller(t, k + 1) : next, book, chapter);
-          if (v) { add(i, v.next, book, chapter, v.verse, v.end); i = v.next; continue; }
+          // "Jeremiah 29 29" is one number heard twice; "John 3 3" is a real call.
+          const twice = v && !saidVerse && chapter >= 20 && v.verse === chapter;
+          if (v && !twice) { add(i, v.next, book, chapter, v.verse, v.end); i = v.next; continue; }
           // "John one day..." is not John 1
           if (saidChapter || saidVerse || (!strict && t[j] !== 'one')) { add(i, next, book, chapter, null); i = next; continue; }
         } else if (digits && !saidVerse && !saidChapter) {
@@ -274,18 +286,20 @@ export function findReferences(text, context, size) {
         const k = skipFiller(t, next);
         const v = isVerseWord(t[k]) ? readVerses(skipFiller(t, k + 1), ctx.book, chapter) : null;
         const stop = v ? v.next : next;
-        add(i, stop, ctx.book, chapter, v ? v.verse : null, v?.end);
+        add(i, stop, ctx.book, chapter, v ? v.verse : null, v?.end, true);
         i = stop; continue;
       }
     }
-    if (ctx?.chapter && (t[i] === 'verse' || t[i] === 'verses')) {
+    // "13 verse 4" with no book is somebody else's chapter 13, not the last place called.
+    const strayChapter = isNumber(t[i - 1]) && refs.at(-1)?.stop !== i;
+    if (ctx?.chapter && !strayChapter && (t[i] === 'verse' || t[i] === 'verses')) {
       const v = readVerses(skipFiller(t, i + 1), ctx.book, ctx.chapter);
-      if (v) { add(i, v.next, ctx.book, ctx.chapter, v.verse, v.end); i = v.next; continue; }
+      if (v) { add(i, v.next, ctx.book, ctx.chapter, v.verse, v.end, true); i = v.next; continue; }
     }
     // "the sixteenth verse" style, small numbers only
     if (ctx?.chapter && ORDINAL_NUMBERS[t[i]] && t[i + 1] === 'verse' && t[i - 1] === 'the') {
       const verse = ORDINAL_NUMBERS[t[i]];
-      if (verseOk(ctx.book, ctx.chapter, verse)) { add(i, i + 2, ctx.book, ctx.chapter, verse); i += 2; continue; }
+      if (verseOk(ctx.book, ctx.chapter, verse)) { add(i, i + 2, ctx.book, ctx.chapter, verse, verse, true); i += 2; continue; }
     }
     i++;
   }
@@ -303,10 +317,11 @@ function splitRun(digits, book, chapterOk, verseOk) {
   return options.find(([, v]) => v >= 10) ?? options[0] ?? null;
 }
 
-/** Is there anything in this text that could be a verse call, even badly heard? */
-export function hintsAtVerse(text) {
+/** Could this text be a verse call that was badly heard, such as "judge up to one versus one"? */
+export function unclearCall(text) {
   const t = repair(tokenize(text));
-  return t.some((w, i) => /^\d/.test(w) || isChapterWord(w) || isVerseWord(w) || readBook(t, i) !== null);
+  return t.some((w, i) => isNumber(t[i + 1]) &&
+    (isVerseWord(w) || likeChapter(w) || (LIKE_VERSE.has(w) && isNumber(t[i - 1])) || (readBook(t, i) && !isNumber(w))));
 }
 
 export function formatRef({ book, chapter, verse, end }) {
@@ -326,8 +341,11 @@ export class Follower {
     this.prev = text;
     const fresh = all.refs.filter((r) => r.stop > old.length);
     this.context = all.context;
+    this.length = all.length;
     return fresh;
   }
+  save() { return { prev: this.prev, before: this.before, context: this.context }; }
+  restore(state) { Object.assign(this, state); }
   /** The listener opened a verse by hand; "verse 5" should now mean this chapter. */
   moveTo(ref) { this.context = { book: ref.book, chapter: ref.chapter }; this.prev = ''; this.before = this.context; }
 }

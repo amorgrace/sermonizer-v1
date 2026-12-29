@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=5">
+<link rel="stylesheet" href="css/app.css?v=7">
 </head>
 <body>
 <div class="ribbon" id="ribbon" aria-hidden="true"></div>
@@ -49,9 +49,7 @@
 
   <details id="settings">
     <summary>Listener settings</summary>
-    <label><input type="radio" name="model" value="small"> <span><b>Strongest</b> Best with accents. For a computer or a new phone. About 250 MB.</span></label>
-    <label><input type="radio" name="model" value="base"> <span><b>Sharper</b> Good for most phones. About 80 MB.</span></label>
-    <label><input type="radio" name="model" value="tiny"> <span><b>Lighter</b> Fastest, but misses more. About 45 MB.</span></label>
+    <label><input type="checkbox" id="double"> <span><b>Double-check unclear calls</b> Whisper listens again when a verse was hard to hear. About 80 MB more. Turn it off if this device struggles.</span></label>
     <p class="note" id="speed"></p>
   </details>
 </main>
@@ -67,6 +65,6 @@
     <button type="button" id="listen">Start listening</button>
   </div>
 </footer>
-<script type="module" src="js/app.js?v=5"></script>
+<script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>

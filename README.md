@@ -5,7 +5,7 @@ Press one button and your phone listens to the sermon. When the pastor calls a B
 <img src="docs/screen.png" width="300" alt="John 3:16 open in the app, with the verses called so far listed below it">
 
 - Understands "John chapter three verse sixteen", "Romans 8 28", "First Corinthians 13, 4 to 7", and "verse 17" on its own once a chapter has been called.
-- Whisper turns the speech into text on the phone itself. The sound is not recorded or sent anywhere, and there is no server.
+- Moonshine, a small and quick listener, turns the speech into text on the phone itself. When a call was hard to hear, Whisper listens to it again. The sound is not recorded or sent anywhere, and there is no server.
 - KJV and Berean Standard Bible are built in. After the first download it works without internet.
 - Made to cope with Nigerian accents: "John shapta won" is still read as John chapter 1.
 - Keeps a list of every verse called.
@@ -22,9 +22,9 @@ iPhones stop a web app's microphone when the screen locks or another app opens, 
 ## Limits
 
 - It catches references that are called out. It does not yet recognise a verse that is quoted without its reference.
-- It reads speech in pieces of 4 to 12 seconds, so a verse opens a little after it is called.
-- Echo, loud music and distance from the speaker all lead to missed verses. If a phone struggles, choose a smaller listener in settings.
-- There are three listeners: Strongest (Whisper small, the default on computers), Sharper (base, the default on phones) and Lighter (tiny).
+- It reads speech in pieces of 2.5 to 8 seconds, cut at pauses, so a verse opens a moment after it is called.
+- Echo, loud music and distance from the speaker all lead to missed verses.
+- The double-check costs memory. If a phone struggles, turn it off in Listener settings.
 
 ## Work on it
 
@@ -39,7 +39,7 @@ npm test         # checks for the part that finds references
 | --- | --- |
 | `js/reference.js` | Finds Bible references in text |
 | `js/audio.js` | Microphone, and cutting sound at pauses |
-| `js/listen-worker.js` | Whisper |
+| `js/listen-worker.js` | Moonshine and Whisper |
 | `js/app.js` | The screen |
 | `sw.js` | Offline use, and headers for faster listening |
 
@@ -47,4 +47,4 @@ When you change a file in `vendor/` or `data/`, raise the number in `CACHE` in `
 
 ## Credits
 
-Bible text from [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases). Speech recognition by [Whisper](https://github.com/openai/whisper) through [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0) and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). The "by amor" lettering is Cormorant Garamond (Open Font License).
+Bible text from [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases). Speech recognition by [Moonshine](https://github.com/moonshine-ai/moonshine) and [Whisper](https://github.com/openai/whisper) through [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0) and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). The "by amor" lettering is Cormorant Garamond (Open Font License).

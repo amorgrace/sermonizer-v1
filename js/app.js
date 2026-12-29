@@ -1,4 +1,4 @@
-import { Follower, findReferences, formatRef, BOOKS } from './reference.js';
+import { Follower, findReferences, formatRef, unclearCall } from './reference.js';
 import { Chunker, Microphone, WINDOW, join } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -69,7 +69,7 @@ function remember(ref) {
   const last = called[0];
   const same = last && last.book === ref.book && last.chapter === ref.chapter;
   // "John 3" then "verse 16" is one call, not two.
-  if (same && !last.verse) called.shift();
+  if (same && (!last.verse || (last.verse === ref.verse && ref.end > last.end))) called.shift();
   else if (same && last.verse === ref.verse && last.end === ref.end) return;
   called.unshift({ book: ref.book, chapter: ref.chapter, verse: ref.verse, end: ref.end, at: Date.now() });
   called = called.slice(0, 200);
@@ -95,96 +95,174 @@ function drawList() {
 
 // ---------- What was heard ----------
 const follower = new Follower(size);
-function hear(raw) {
-  const text = raw.replace(/\[[^\]]*\]|\([^)]*\)|♪/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!text) return;
+let held = null;                              // a piece that ended in the middle of a call
+let calls = 0;                                // goes up each time a new verse opens
+function note(text) {
   $('heard').classList.add('any');
   $('heard-last').textContent = text;
   const p = document.createElement('p');
   p.textContent = text;
   $('heard-all').prepend(p);
   while ($('heard-all').children.length > 60) $('heard-all').lastChild.remove();
-  const refs = follower.hear(text);
+}
+function unseen(refs) {
+  const known = new Set(called.slice(0, 6).map(key));
+  return refs.filter((r) => !known.has(key(r)));
+}
+function letGo() {                            // nothing more came, so the call was complete after all
+  const { text } = held;
+  held = null;
+  openCalls(unseen(follower.hear(text)));
+}
+function openCalls(refs) {
   refs.forEach(remember);
   const ref = refs.at(-1);
-  if (ref) { wholeChapter = false; show(ref, { arrive: true }); }
+  if (ref) { calls++; wholeChapter = false; show(ref, { arrive: true }); }
+}
+function hear(raw, audio) {
+  const text = raw.replace(/\[[^\]]*\]|\([^)]*\)|♪/g, ' ').replace(/\s+/g, ' ').trim();
+  if (text) note(text);
+  const place = follower.save();
+  let refs = text ? follower.hear(text) : [];
+  // "Corinthians chapter 1" may be the first half of "chapter 13". If the sound was cut
+  // there, wait and read it again together with what comes next.
+  const open = audio.forced && !audio.joined && refs.some((r) => r.stop >= follower.length);
+  if (open) {
+    held = { audio, text };
+    openCalls(refs.filter((r) => r.stop < follower.length));
+    follower.restore(place);
+    return;
+  }
+  if (audio.joined) refs = unseen(refs);
+  openCalls(refs);
+  // Worth a second listen: nothing found where there might be a call, a chapter with no verse,
+  // or a verse placed in the last book only because no book was heard.
+  const last = refs.at(-1);
+  if (last ? last.guessed || !last.verse : !text || unclearCall(text)) doubleCheck(audio, !!text, last);
+  before = audio;
 }
 
-// ---------- Whisper ----------
-const LIGHTER = { small: 'base', base: 'tiny' };
-const NAMES = { small: 'Strongest', base: 'Sharper', tiny: 'Lighter' };
-if (store.get('edition', 1) < 2) { store.set('model', null); store.set('edition', 2); }
-let model = store.get('model', null) ?? (matchMedia('(pointer: fine)').matches ? 'small' : 'base');
-let worker = null, state = 'none';            // none, loading, ready
-let busy = false, waiting = [];
-const downloaded = () => store.get('downloaded', []).includes(model);
+// ---------- Listeners ----------
+class Listener {
+  constructor(kind, on) {
+    this.worker = new Worker(new URL('./listen-worker.js', import.meta.url), { type: 'module' });
+    this.ready = false; this.busy = false;
+    this.worker.onerror = () => on.error('load');
+    this.worker.onmessage = ({ data }) => {
+      if (data.type === 'ready') this.ready = true;
+      if (data.type === 'text' || data.type === 'error') this.busy = false;
+      if (data.type === 'error') on.error(data.during); else on[data.type]?.(data);
+    };
+    this.worker.postMessage({ type: 'load', kind });
+  }
+  read(audio, more) { this.busy = true; this.worker.postMessage({ type: 'audio', audio, ...more }); }
+  close() { this.worker.terminate(); }
+}
+const have = (kind) => store.get('have', []).includes(kind);
+const got = (kind) => store.set('have', [...new Set([...store.get('have', []), kind])]);
 
-function loadWhisper() {
-  if (state !== 'none') return;
-  state = 'loading';
-  const first = !downloaded();
-  // If the phone runs out of memory the page restarts, and this mark is still here.
-  store.set('trying', model);
-  worker = new Worker(new URL('./listen-worker.js', import.meta.url), { type: 'module' });
-  worker.onerror = () => failed('The listener could not start.');
-  worker.onmessage = ({ data }) => {
-    if (data.type === 'progress' && first) {
+// Whisper, for the calls the fast listener could not make out.
+let careful = null, before = null, checking = null, double = store.get('double', true);
+function loadCareful() {
+  if (!double || careful) return;
+  const first = !have('careful');
+  // If the device runs out of memory the page restarts, and this mark is still here.
+  store.set('trying', true);
+  careful = new Listener('careful', {
+    progress(d) { if (first && !listening) say(`Ready. Getting the double-check too: ${Math.round(d.loaded / 1e6)} MB`); },
+    ready() { got('careful'); store.set('trying', null); if (first && !listening) say('Ready. It now works without internet.'); },
+    error(during) { store.set('trying', null); if (during === 'load') { careful?.close(); careful = null; } },
+    text(d) {
+      store.set('trying', null);
+      const { guess, context, at } = checking;
+      const next = pending; pending = null;
+      settle(d.text, guess, context, at);
+      if (next) check(next);
+    },
+  });
+}
+const key = (r) => `${r.book} ${r.chapter} ${r.verse}`;
+function settle(text, guess, context, at) {
+  // Trust only calls where the book was named, or a bare "verse 5" when nothing was found before.
+  let refs = findReferences(text, null, size).refs;
+  if (!refs.length && !guess && !/chapter/i.test(text)) refs = findReferences(text, context, size).refs;
+  if (guess && refs.some((r) => key(r) === key(guess))) return;           // it agrees
+  const known = new Set(called.slice(0, 6).map(key));
+  refs = refs.filter((r) => !known.has(key(r)) && (r.verse || !guess));
+  if (!refs.length) return;
+  note(text);
+  if (guess?.guessed && called[0] && key(called[0]) === key(guess)) called.shift();
+  if (at === calls) { openCalls(refs); follower.moveTo(refs.at(-1)); }
+  else refs.forEach(remember);                // a newer verse is already open, so only list this one
+}
+let pending = null;
+function doubleCheck(audio, hint, guess) {
+  if (!careful?.ready) return;
+  const job = { audio: before ? join([before, audio]) : audio, hint, guess, at: calls, context: follower.context && { ...follower.context } };
+  if (careful.busy) pending = job; else check(job);
+}
+function check(job) {
+  store.set('trying', true);
+  checking = job;
+  careful.read(job.audio, { hint: job.hint });
+}
+
+let fast = null, waiting = [], reading = null;
+function loadFast() {
+  if (fast) return;
+  const first = !have('fast');
+  fast = new Listener('fast', {
+    progress(d) {
+      if (!first) return;
       $('progress').hidden = false;
-      $('progress').value = data.loaded / data.total;
-      say(`Downloading the listener: ${Math.round(data.loaded / 1e6)} MB`);
-    } else if (data.type === 'ready') {
-      state = 'ready';
+      $('progress').value = d.loaded / d.total;
+      say(`Downloading the listener: ${Math.round(d.loaded / 1e6)} MB`);
+    },
+    ready() {
+      got('fast');
       $('progress').hidden = true;
-      store.set('downloaded', [...new Set([...store.get('downloaded', []), model])]);
-      store.set('trying', null);
       say(listening ? 'Listening' : first ? 'Ready. It now works without internet.' : '');
-      drawButton(); pump();
-    } else if (data.type === 'text') {
-      busy = false;
-      store.set('trying', null);
-      $('speed').textContent = `Last piece: ${data.seconds.toFixed(0)} s of sound read in ${data.took.toFixed(1)} s.`;
-      hear(data.text); pump();
-    } else if (data.type === 'error') {
-      busy = false;
-      if (data.during === 'load') failed(navigator.onLine ? 'The listener did not download.' : 'You are offline, and the listener is not on this phone yet.');
+      drawButton(); pump(); loadCareful();
+    },
+    text(d) {
+      $('speed').textContent = `Last piece: ${d.seconds.toFixed(0)} s of sound read in ${d.took.toFixed(1)} s.`;
+      hear(d.text, reading); pump();
+    },
+    error(during) {
+      if (during === 'load') failed(navigator.onLine ? 'The listener did not download.' : 'You are offline, and the listener is not on this device yet.');
       else { say('Missed a few seconds. Still listening.'); pump(); }
-    }
-  };
-  worker.postMessage({ type: 'load', model });
+    },
+  });
   drawButton();
 }
-function dropWhisper() {
-  worker?.terminate();
-  worker = null; state = 'none'; busy = false; waiting = [];
-}
 function failed(why) {
-  dropWhisper();
-  store.set('trying', null);
+  fast?.close(); fast = null; waiting = [];
   $('progress').hidden = true;
   if (listening) stop();
   say(`${why} Press the button to try again.`);
   drawButton();
 }
 function pump() {
-  if (busy || state !== 'ready' || !waiting.length) return;
-  // One pass costs the same for 4 or 28 seconds, so take everything that is waiting.
+  if (!fast?.ready || fast.busy || !waiting.length) return;
   const take = [waiting.shift()];
   let n = take[0].length;
   while (waiting.length && n + waiting[0].length <= WINDOW) { n += waiting[0].length; take.push(waiting.shift()); }
-  const audio = join(take);
-  busy = true;
-  store.set('trying', model);
-  worker.postMessage({ type: 'audio', audio }, [audio.buffer]);
+  if (held) take.unshift(held.audio);
+  reading = join(take);
+  reading.forced = take.at(-1).forced;
+  reading.joined = !!held;
+  held = null;
+  fast.read(reading);
 }
 function queue(piece) {
   waiting.push(piece);
   let n = waiting.reduce((s, p) => s + p.length, 0);
-  if (n > WINDOW * 3 && state === 'ready') {
+  if (n > WINDOW * 3 && fast?.ready) {
     while (n > WINDOW) n -= waiting.shift().length;
-    say(LIGHTER[model] ? `Falling behind. Try the ${NAMES[LIGHTER[model]]} listener in settings.` : 'Falling behind. Some words were skipped.');
+    say(double ? 'Falling behind. Turn off the double-check in Listener settings.' : 'Falling behind. Some words were skipped.');
   }
-  // While Whisper is still loading, keep only the last few minutes.
-  while (n > WINDOW * 6) n -= waiting.shift().length;
+  // While the listener is still loading, keep only the last few minutes.
+  while (n > WINDOW * 9) n -= waiting.shift().length;
   pump();
 }
 
@@ -197,6 +275,7 @@ async function start() {
     mic = new Microphone({
       onBlock(block) {
         const level = chunker.push(block);
+        if (held && chunker.quiet >= 12 && !fast?.busy && !waiting.length) letGo();
         drop = Math.max(level, drop * 0.8);
         $('ribbon').style.setProperty('--drop', `${5.5 + Math.min(1, Math.sqrt(drop) * 2.2) * 11}rem`);
       },
@@ -204,9 +283,9 @@ async function start() {
     });
     await mic.start();
     listening = true;
-    follower.reset();
-    if (state === 'none') loadWhisper();
-    say(state === 'ready' ? 'Listening' : 'Listening. The first verse may take a little while.');
+    follower.reset(); before = null; held = null;
+    loadFast();
+    say(fast.ready ? 'Listening' : 'Listening. The first verse may take a little while.');
     keepAwake();
   } catch (e) {
     say(e.name === 'NotAllowedError'
@@ -218,6 +297,7 @@ async function start() {
 function stop() {
   listening = false;
   chunker?.flush();
+  if (held && !waiting.length && !fast?.busy) letGo();
   mic?.stop();
   lock?.release().catch(() => {}); lock = null;
   $('ribbon').style.removeProperty('--drop');
@@ -243,14 +323,15 @@ window.addEventListener('pagehide', () => store.set('trying', null));
 function drawButton() {
   const b = $('listen');
   b.dataset.on = listening;
-  b.disabled = starting || (state === 'loading' && !listening);
+  const loading = fast && !fast.ready;
+  b.disabled = starting || (loading && !listening);
   b.textContent = listening ? 'Stop listening'
-    : state === 'loading' ? 'Getting ready'
-    : downloaded() ? 'Start listening' : 'Download listener';
+    : loading ? 'Getting ready'
+    : have('fast') ? 'Start listening' : 'Download listener';
 }
 $('listen').onclick = () => {
   if (listening) stop();
-  else if (state === 'none' && !downloaded()) { navigator.storage?.persist?.(); say('Starting the download'); loadWhisper(); }
+  else if (!fast && !have('fast')) { navigator.storage?.persist?.(); say('Starting the download'); loadFast(); }
   else start();
 };
 
@@ -280,18 +361,11 @@ document.querySelectorAll('[data-version]').forEach((b) => {
 function drawVersions() {
   document.querySelectorAll('[data-version]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.version === version));
 }
-document.querySelectorAll('[name=model]').forEach((r) => {
-  r.onchange = () => {
-    if (listening) stop();
-    model = r.value;
-    store.set('model', model);
-    dropWhisper();
-    $('progress').hidden = true;
-    say(downloaded() ? '' : 'Press the button to download this listener.');
-    if (downloaded()) loadWhisper();
-    drawButton();
-  };
-});
+$('double').onchange = () => {
+  double = $('double').checked;
+  store.set('double', double);
+  if (!double) { careful?.close(); careful = null; } else if (fast?.ready) loadCareful();
+};
 
 // ---------- Opening the app ----------
 async function open() {
@@ -310,19 +384,28 @@ async function open() {
   $('install').hidden = !(iPhone && !installed);
 
   let note = '';
-  const crashed = store.get('trying', null);
-  if (LIGHTER[crashed]) {
-    model = LIGHTER[crashed];
-    store.set('model', model);
-    note = `The ${NAMES[crashed]} listener was too heavy here, so the app switched to the ${NAMES[model]} one.`;
+  if (store.get('trying', null)) {
+    double = false;
+    store.set('double', false);
+    note = 'The double-check was too heavy for this device, so the app turned it off.';
   }
   store.set('trying', null);
-  document.querySelector(`[name=model][value=${model}]`).checked = true;
+  $('double').checked = double;
   drawVersions(); drawButton();
   try { await loadBible(version); } catch { return say('The Bible did not load. Check your internet and open the app again.'); }
   drawList();
   if (called[0]) show(called[0]);
   if (note) say(note);
-  if (downloaded()) loadWhisper();
+  if (have('fast')) loadFast();
+  clearOldListeners();
+}
+// Earlier editions downloaded other models. Give that space back.
+async function clearOldListeners() {
+  if (!store.get('downloaded', null)) return;
+  for (const name of await caches.keys()) {
+    const cache = await caches.open(name);
+    for (const req of await cache.keys()) if (/whisper-(small|tiny)\.en/.test(req.url)) await cache.delete(req);
+  }
+  ['downloaded', 'model', 'edition'].forEach((k) => localStorage.removeItem(k));
 }
 open();

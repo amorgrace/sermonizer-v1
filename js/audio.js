@@ -1,7 +1,7 @@
 // Microphone, plus cutting the sound into pieces at natural pauses.
 const RATE = 16000, BLOCK = 1600;            // blocks are 100 ms
-const MIN = 40, MAX = 120, PAUSE = 6;        // 4 s, 12 s, 0.6 s, in blocks
-export const WINDOW = 28 * RATE;             // Whisper reads at most 30 s at a time
+const MIN = 25, MAX = 80, PAUSE = 5;         // 2.5 s, 8 s, 0.5 s, in blocks
+export const WINDOW = 20 * RATE;             // the most sound to read in one go
 
 export class Chunker {
   constructor(onPiece) { this.onPiece = onPiece; this.blocks = []; this.levels = []; this.floor = 0.01; this.quiet = 0; }
@@ -18,16 +18,18 @@ export class Chunker {
       // No pause: cut at the softest moment in the last 3 seconds.
       let best = this.levels.length - 1;
       for (let i = this.levels.length - 30; i < this.levels.length; i++) if (this.levels[i] < this.levels[best]) best = i;
-      this.cut(best + 1);
+      this.cut(best + 1, true);
     }
     return level;
   }
-  cut(n) {
+  cut(n, forced = false) {
     const blocks = this.blocks.splice(0, n), levels = this.levels.splice(0, n);
-    this.quiet = 0;
+    if (forced) this.quiet = 0;
     const loud = levels.filter((l) => l > Math.max(this.floor * 2, 0.002)).length;
     if (loud < 3) return;                    // under 0.3 s of sound: nothing was said
-    this.onPiece(join(blocks));
+    const piece = join(blocks);
+    piece.forced = forced;                   // the speaker had not stopped, so a call may be cut in two
+    this.onPiece(piece);
   }
   flush() { if (this.blocks.length) this.cut(this.blocks.length); }
 }
