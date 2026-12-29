@@ -1,7 +1,7 @@
 // Keeps the app working without internet, and adds the two headers that let
 // Whisper use more than one processor core (GitHub Pages cannot send them).
 const CACHE = 'sermonizer-1';
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/reference.js', 'js/audio.js',
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/reference.js', 'js/audio.js', 'js/online.js',
   'js/recorder-worklet.js', 'js/listen-worker.js', 'data/kjv.json', 'data/bsb.json',
   'vendor/transformers.js', 'vendor/ort.wasm.min.mjs', 'vendor/ort-wasm-simd-threaded.mjs',
   'vendor/ort-wasm-simd-threaded.wasm', 'manifest.webmanifest', 'fonts/cormorant-garamond-latin-400-italic.woff2', 'icons/icon-180.png', 'icons/icon-192.png'];

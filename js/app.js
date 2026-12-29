@@ -1,4 +1,5 @@
-import { Follower, findReferences, formatRef, unclearCall } from './reference.js';
+import { Follower, findReferences, formatRef, unclearCall, bookOnly, namesBook, BOOKS } from './reference.js';
+import { askOnline, findModel } from './online.js';
 import { Chunker, Microphone, WINDOW, join } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -120,6 +121,7 @@ function letGo() {                            // nothing more came, so the call 
 function openCalls(refs) {
   refs.forEach(remember);
   const ref = refs.at(-1);
+  if (ref && listening) say('Listening');
   if (ref) { calls++; wholeChapter = false; $('sheet').close(); $('heard-sheet').close(); show(ref, { arrive: true }); }
 }
 function hear(raw, audio) {
@@ -141,7 +143,11 @@ function hear(raw, audio) {
   // Worth a second listen: nothing found where there might be a call, a chapter with no verse,
   // or a verse placed in the last book only because no book was heard.
   const last = refs.at(-1);
-  if (last ? last.guessed || !last.verse : !text || unclearCall(text)) doubleCheck(audio, !!text, last);
+  const unsure = last ? last.guessed || !last.verse : !text || unclearCall(text);
+  // The online helper is quick and hears accents better, so it also checks the calls that look fine.
+  if (unsure || (text && (last || /\d/.test(text)))) doubleCheck(audio, text, last, unsure);
+  const book = refs.length ? null : bookOnly(text, size);
+  if (book !== null) say(`Heard ${BOOKS[book]}. Listening for the chapter and verse.`);
   before = audio;
 }
 
@@ -177,33 +183,76 @@ function loadCareful() {
     error(during) { store.set('trying', null); if (during === 'load') { careful?.close(); careful = null; } },
     text(d) {
       store.set('trying', null);
-      const { guess, context, at } = checking;
+      const job = checking;
       const next = pending; pending = null;
-      settle(d.text, guess, context, at);
+      settleText(d.text, job);
       if (next) check(next);
     },
   });
 }
 const key = (r) => `${r.book} ${r.chapter} ${r.verse}`;
-function settle(text, guess, context, at) {
+const HINTED = ['Mark', '2 Kings', 'Ephesians'].map((b) => BOOKS.indexOf(b));   // see HINT in listen-worker.js
+function settleText(text, job) {
   // Trust only calls where the book was named, or a bare "verse 5" when nothing was found before.
   let refs = findReferences(text, null, size).refs;
-  if (!refs.length && !guess && !/chapter/i.test(text)) refs = findReferences(text, context, size).refs;
-  if (guess && refs.some((r) => key(r) === key(guess))) return;           // it agrees
+  if (!refs.length && !job.guess && !/chapter/i.test(text)) refs = findReferences(text, job.context, size).refs;
+  // Whisper can repeat a book from its own hint. Believe those only if they were heard before too.
+  refs = refs.filter((r) => !HINTED.includes(r.book) || namesBook(job.text, r.book) || job.context?.book === r.book);
+  if (settle(refs, job)) note(text);
+}
+function settle(refs, { guess, at, online }) {
+  if (guess && refs.some((r) => key(r) === key(guess))) return false;     // it agrees
   const newest = refs.at(-1);
   refs = unseen(refs).filter((r) => r.verse || !guess);
-  if (!refs.length) return;
-  note(text);
-  if (guess?.guessed && called[0] && key(called[0]) === key(guess)) called.shift();
+  if (!refs.length) return false;
+  // "verse 8" corrected to "verse 18": take the wrong one off the list.
+  const corrected = guess && (guess.guessed || (online && refs.some((r) => r.book === guess.book || r.verse === guess.verse)));
+  if (corrected && called[0] && key(called[0]) === key(guess)) { called.shift(); drawList(); }
   if (at === calls && refs.at(-1) === newest) { openCalls(refs); follower.moveTo(refs.at(-1)); }
   else refs.forEach(remember);                // a later verse is already open, so only list this one
+  return true;
 }
 let pending = null;
-function doubleCheck(audio, hint, guess) {
-  if (!careful?.ready) return;
-  const job = { audio: before ? join([before, audio]) : audio, hint, guess, at: calls, context: follower.context && { ...follower.context } };
-  if (careful.busy) pending = job; else check(job);
+function doubleCheck(audio, text, guess, unsure) {
+  const job = {
+    audio: before ? join([before, audio]) : audio, text, hint: !!text, guess, at: calls,
+    context: follower.context && { ...follower.context },
+  };
+  const offline = () => {
+    if (!unsure || !careful?.ready) return;
+    if (careful.busy) pending = job; else check(job);
+  };
+  if (text && onlineNow()) checkOnline(job, offline); else offline();
 }
+
+// ---------- Online helper ----------
+let online = store.get('online', null);       // { key, model }, kept only on this device
+let restUntil = 0, asked = [];
+const PER_MINUTE = 12;                        // stay inside the free plan
+function onlineNow() {
+  asked = asked.filter((t) => t > Date.now() - 60000);
+  return online && navigator.onLine && Date.now() > restUntil && asked.length < PER_MINUTE;
+}
+async function checkOnline(job, offline) {
+  asked.push(Date.now());
+  const { context } = job;
+  const place = context && `${BOOKS[context.book]}${context.chapter ? ` ${context.chapter}` : ''}`;
+  try {
+    const refs = await askOnline({ ...online, audio: job.audio, heard: job.text, place }, size);
+    if (settle(refs, { ...job, online: true })) note(`Online helper: ${refs.map(formatRef).join(', ')}`);
+  } catch (err) {
+    // No network, too slow, or the free plan is used up for now: the phone carries on by itself.
+    restUntil = Date.now() + (err.status === 429 ? 60000 : err.status ? 300000 : 10000);
+    if ([400, 401, 403, 404].includes(err.status)) $('online-note').textContent = `The online helper is resting. Google said: ${err.message}`;
+    offline();
+  }
+}
+function drawOnline(text) {
+  $('online-key').hidden = $('online-save').hidden = !!online;
+  $('online-remove').hidden = !online;
+  $('online-note').textContent = text ?? (online ? 'On. It works whenever this device has internet.' : '');
+}
+
 function check(job) {
   store.set('trying', true);
   checking = job;
@@ -373,6 +422,22 @@ document.querySelectorAll('[data-version]').forEach((b) => {
 function drawVersions() {
   document.querySelectorAll('[data-version]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.version === version));
 }
+$('online-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const key = $('online-key').value.trim();
+  if (!key) return;
+  drawOnline('Checking the key');
+  try {
+    online = { key, model: await findModel(key) };
+    store.set('online', online);
+    $('online-key').value = '';
+    restUntil = 0;
+    drawOnline();
+  } catch (err) {
+    drawOnline(err.status ? 'Google did not accept that key. Copy it again and paste the whole of it.' : 'Could not reach Google. Check your internet and try again.');
+  }
+};
+$('online-remove').onclick = () => { online = null; store.set('online', null); drawOnline('Removed from this device.'); };
 $('double').onchange = () => {
   double = $('double').checked;
   store.set('double', double);
@@ -406,6 +471,7 @@ async function open() {
   }
   store.set('trying', null);
   $('double').checked = double;
+  drawOnline();
   drawVersions(); drawButton();
   try { await loadBible(version); } catch { return say('The Bible did not load. Check your internet and open the app again.'); }
   drawList();

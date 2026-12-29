@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { findReferences, formatRef, Follower, unclearCall, BOOKS } from '../js/reference.js';
+import { findReferences, formatRef, Follower, unclearCall, bookOnly, BOOKS } from '../js/reference.js';
 
 const bible = JSON.parse(readFileSync(new URL('../data/kjv.json', import.meta.url)));
 const size = (b, c) => (c === undefined ? bible[b].length : bible[b][c - 1]?.length ?? 0);
@@ -66,10 +66,21 @@ const cases = {
   'John chapter, not Shota, John chapter 3 verse 18.': 'John 3:18',
   'Thessalonians chapter 5 verse 17': '1 Thessalonians 5:17',
   'Corinthians chapter 13 verse 4': '1 Corinthians 13:4',
+  'First the salunians chapter 5 verse 17': '1 Thessalonians 5:17',
+  'says Salonia chapter 3 verse 3': '1 Thessalonians 3:3',
+  'second Tessalumnians chapter 3 verse 3': '2 Thessalonians 3:3',
+  'Desalinians chapter 4 verse 16': '1 Thessalonians 4:16',
+  'Fresh Corinthians chapter 13 verse 4': '1 Corinthians 13:4',
+  'Efficiency chapter 2 verse 8': 'Ephesians 2:8',
+  'Efficiency: 2:12 Efficiency': 'Ephesians 2:12',
+  'Kudushians chapter 3 verse 15': 'Colossians 3:15',
   // Not references
   'I need a job 2 times a week': '',
   'The numbers 10 and 20 came up': '',
   'John one day went to the river': '',
+  'Efficiency: 12:2 Efficiency': '',
+  'We need efficiency in this church': '',
+  'He came first and the salon has 2 chairs': '',
   'My brother James said to Peter': '',
   'We have 3 services and 16 ushers': '',
   'John chapter 45': '',
@@ -115,4 +126,13 @@ test('opening a verse by hand moves the place', () => {
 test('knows when a call was heard badly', () => {
   for (const x of ['Um, says Salonia and Shop the truth as.', 'So 119, 105', 'I was asking about the judge up to a one versus one and', 'Chapter 13 verse 4.', 'the genesees chapter 2', 'verse two']) assert.ok(unclearCall(x), x);
   for (const x of ['', 'Thank you.', 'Hallelujah, praise the Lord', 'We have 3 services', 'God is first in one family']) assert.ok(!unclearCall(x), x);
+});
+
+test('knows the book even when the numbers cannot be right', () => {
+  assert.equal(BOOKS[bookOnly('Efficiency: 12:2 Efficiency', size)], 'Ephesians');
+  assert.equal(bookOnly('Ephesians 2:12', size), null);
+  assert.equal(bookOnly('God is good', size), null);
+  const f = new Follower(size);
+  f.hear('Efficiency: 12:2 Efficiency');
+  assert.deepEqual(f.hear('chapter 2 verse 12').map(formatRef), ['Ephesians 2:12']);
 });

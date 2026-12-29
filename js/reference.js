@@ -51,6 +51,8 @@ const ONES = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seve
 const TEENS = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
   seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+// Mishearings that count only right before a book that has a first and second
+const LIKE_ORDINAL = { fresh: 1, fast: 1, fest: 1, fes: 1, fas: 1, fasi: 1, face: 1, force: 1, fuzzy: 1, firstly: 1, seconds: 2, secondly: 2, sekon: 2, secondary: 2, thirdly: 3 };
 const ORDINALS = { first: 1, '1st': 1, second: 2, '2nd': 2, third: 3, '3rd': 3, i: 1, ii: 2, iii: 3 };
 const ORDINAL_NUMBERS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8,
   ninth: 9, tenth: 10, eleventh: 11, twelfth: 12 };
@@ -59,6 +61,7 @@ function tokenize(text) {
   return text.toLowerCase()
     .replace(/\d+:\d\d:\d\d(\.\d+)?/g, ' ')     // stray time stamps from the listener
     .replace(/[’']s\b/g, 's').replace(/[’']/g, '')
+    .replace(/([a-z]):/g, '$1 ')
     .replace(/(\d)(?:\s*:\s*|\.)(\d)/g, '$1 : $2')
     .replace(/(\d)\s*[-–—]\s*(\d)/g, '$1 dash $2')
     .replace(/[-–—]/g, ' ')
@@ -100,7 +103,7 @@ function smallNumber(t, i) {
 
 // Accents bend the vowels most, so compare words by their consonants: "colusions" is Colossians.
 function soundKey(w) {
-  return w.replace(/ph/g, 'f').replace(/c(?=[ei])/g, 's').replace(/[cq]/g, 'k').replace(/[xz]/g, 's')
+  return w.replace(/ph/g, 'f').replace(/c(?=[eiy])/g, 's').replace(/[cq]/g, 'k').replace(/[xz]/g, 's')
     .replace(/th/g, 't').replace(/h/g, '').replace(/[aeiouy]+/g, 'a').replace(/(.)\1+/g, '$1');
 }
 function distance(a, b) {
@@ -114,29 +117,40 @@ function distance(a, b) {
 }
 const longKeys = (map) => [...map].filter(([w]) => w.length >= 6).map(([w, book]) => [soundKey(w), book]).filter(([k]) => k.length >= 5);
 const singleKeys = longKeys(singles), numberedKeys = longKeys(numbered);
-function soundsLike(w, keys) {
+function soundsLike(w, keys, shortest = 5) {
   if (!w || w.length < 6 || /\d/.test(w)) return undefined;
   const key = soundKey(w);
   let best, least = Infinity;
   for (const [k, book] of keys) {
+    if (k.length < shortest) continue;
     const d = distance(key, k);
     if (d <= (k.length >= 8 ? 2 : 1) && d < least) { least = d; best = book; }
   }
   return best;
 }
 
+// "the salunians" and "says Salonia" are one word heard as two
+function splitName(t, i) {
+  const [a, b] = [t[i], t[i + 1]];
+  if (!a || !b || a.length > 5 || b.length < 6 || isNumber(a) || a in ORDINALS || singles.has(b) || numbered.has(b)) return undefined;
+  const base = soundsLike(a + b, numberedKeys);
+  return base === 'Thessalonians' ? base : undefined;
+}
+
 function readBook(t, i) {
   const w = t[i];
   let k = null, j = i;
   if (w in ORDINALS) { k = ORDINALS[w]; j = i + 1; }
+  else if (w in LIKE_ORDINAL && (numbered.has(t[i + 1]) || soundsLike(t[i + 1], numberedKeys) || splitName(t, i + 1))) { k = LIKE_ORDINAL[w]; j = i + 1; }
   else if (/^[123]$/.test(w)) { k = Number(w); j = i + 1; }
   else if (w === 'one' || w === 'two' || w === 'three') { k = ONES[w]; j = i + 1; }
   if (k !== null) {
     if (t[j] === 'book' && t[j + 1] === 'of') j += 2;
     if (t[j] === 'epistle' && (t[j + 1] === 'of' || t[j + 1] === 'to')) j += 2;
     if (t[j] === 'the') j++;
-    const exact = numbered.get(t[j]), base = exact ?? soundsLike(t[j], numberedKeys);
-    if (base && k <= (MAX_NUMBERED[base] ?? 2)) return { book: at(`${k} ${base}`), next: j + 1, strict: !exact };
+    const exact = numbered.get(t[j]), split = exact ? undefined : splitName(t, j);
+    const base = exact ?? split ?? soundsLike(t[j], numberedKeys);
+    if (base && k <= (MAX_NUMBERED[base] ?? 2)) return { book: at(`${k} ${base}`), next: j + (split ? 2 : 1), strict: !exact };
     return null;
   }
   if (w === 'song' && t[i + 1] === 'of' && /^(solomon|songs?)$/.test(t[i + 2] ?? '')) {
@@ -147,8 +161,9 @@ function readBook(t, i) {
     return { book, next: i + 1, strict: EVERYDAY.has(book) || EVERYDAY_WORDS.has(w) };
   }
   // "Corinthians 13 verse 4" with no first or second: take the first that has the place
-  const either = numbered.get(w) ?? soundsLike(w, numberedKeys);
-  if (either && !['Kings', 'Peter', 'Timothy', 'Samuel'].includes(either)) return { book: at(`1 ${either}`), next: i + 1, strict: true, either: at(`2 ${either}`) };
+  const split = splitName(t, i);
+  const either = numbered.get(w) ?? split ?? soundsLike(w, numberedKeys);
+  if (either && !['Kings', 'Peter', 'Timothy', 'Samuel'].includes(either)) return { book: at(`1 ${either}`), next: i + (split ? 2 : 1), strict: true, either: at(`2 ${either}`) };
   const near = soundsLike(w, singleKeys);
   return near === undefined ? null : { book: near, next: i + 1, strict: true };
 }
@@ -284,7 +299,8 @@ export function findReferences(text, context, size) {
         }
       }
       // "Turn to the book of Romans..." with the chapter still to come
-      if (!strict || t[i - 1] === 'of' || saidChapter) ctx = { book, chapter: null };
+      // or with a chapter that book does not have, so the call must be said again.
+      if (!strict || t[i - 1] === 'of' || saidChapter || num) ctx = { book, chapter: null };
       i = found.next;
       continue;
     }
@@ -332,7 +348,8 @@ function splitRun(digits, book, chapterOk, verseOk) {
 export function unclearCall(text) {
   const t = repair(tokenize(text));
   // A long book name with nothing after it, such as "says Salonia and shop the truth"
-  if (t.some((w) => w.length >= 6 && (singles.has(w) || numbered.has(w) || soundsLike(w, numberedKeys) || soundsLike(w, singleKeys) !== undefined))) return true;
+  if (t.some((w) => w.length >= 6 && (singles.has(w) || numbered.has(w) || soundsLike(w, numberedKeys, 7) || soundsLike(w, singleKeys, 7) !== undefined))) return true;
+  if (t.some((w, i) => splitName(t, i))) return true;
   return t.some((w, i) => isNumber(t[i + 1]) &&
     (isNumber(w) || isVerseWord(w) || likeChapter(w) || (LIKE_VERSE.has(w) && isNumber(t[i - 1])) || readBook(t, i)));
 }
@@ -344,6 +361,18 @@ export function formatRef({ book, chapter, verse, end }) {
 }
 
 /** Follows a sermon piece by piece, so a call split across two pieces is still caught. */
+/** Was this book named in the text, even with an accent? */
+export function namesBook(text, book) {
+  const t = repair(tokenize(text));
+  return t.some((w, i) => { const b = readBook(t, i); return b && (b.book === book || b.either === book); });
+}
+
+/** The book was heard, but not a chapter and verse that it has: "Ephesians 12:2". */
+export function bookOnly(text, size) {
+  const { refs, context } = findReferences(text, null, size);
+  return !refs.length && context && !context.chapter && /\d/.test(tokenize(text).join(' ')) ? context.book : null;
+}
+
 export class Follower {
   constructor(size) { this.size = size; this.reset(); }
   reset() { this.prev = ''; this.before = null; this.context = null; }

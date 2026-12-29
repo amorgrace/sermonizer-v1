@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=10">
+<link rel="stylesheet" href="css/app.css?v=11">
 </head>
 <body>
 <div class="ribbon" id="ribbon" aria-hidden="true"></div>
@@ -32,7 +32,7 @@
 <main id="main">
   <section id="welcome">
     <p class="lead">Press the button when the sermon starts. When the pastor calls a verse, it opens here.</p>
-    <p class="note">The sermon stays on your phone. It is not recorded or sent anywhere.</p>
+    <p class="note">The sermon stays on your phone. Nothing is sent out unless you turn on the online helper.</p>
   </section>
 
   <article id="stage" aria-live="polite" hidden>
@@ -72,6 +72,17 @@
   <details id="settings">
     <summary>Listener settings</summary>
     <label><input type="checkbox" id="double"> <span><b>Double-check unclear calls</b> Whisper listens again when a verse was hard to hear. About 80 MB more. Turn it off if this device struggles.</span></label>
+    <form id="online-form">
+      <b>Online helper</b>
+      <p class="note">With internet, a stronger AI works out calls the phone finds hard. A few seconds of sound around each possible call go to Google Gemini. Without internet, the phone does it alone.</p>
+      <p class="note"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a Gemini key</a>, then paste it here. It is kept only on this device.</p>
+      <div class="online-row">
+        <input id="online-key" type="password" placeholder="Paste your Gemini key" aria-label="Gemini key" autocomplete="off">
+        <button type="submit" id="online-save">Turn on</button>
+        <button type="button" id="online-remove" hidden>Remove key</button>
+      </div>
+      <p class="note" id="online-note" role="status"></p>
+    </form>
     <p class="note" id="speed"></p>
   </details>
 </dialog>
@@ -82,6 +93,6 @@
   </div>
   <div id="heard-all"></div>
 </dialog>
-<script type="module" src="js/app.js?v=10"></script>
+<script type="module" src="js/app.js?v=11"></script>
 </body>
 </html>

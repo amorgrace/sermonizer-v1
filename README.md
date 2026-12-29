@@ -5,9 +5,11 @@ Press one button and your phone listens to the sermon. When the pastor calls a B
 <img src="docs/screen.png" width="300" alt="John 3:16 open in the app">
 
 - Understands "John chapter three verse sixteen", "Romans 8 28", "First Corinthians 13, 4 to 7", and "verse 17" on its own once a chapter has been called.
-- Moonshine, a small and quick listener, turns the speech into text on the phone itself. When a call was hard to hear, Whisper listens to it again. The sound is not recorded or sent anywhere, and there is no server.
+- Moonshine, a small and quick listener, turns the speech into text on the phone itself. When a call was hard to hear, Whisper listens to it again.
+- With internet, an optional online helper (Google Gemini) works out the calls the phone finds hard. Without internet, the phone does it alone.
+- There is no server. Sound stays on the phone unless you turn on the online helper.
 - KJV and Berean Standard Bible are built in. After the first download it works without internet.
-- Made to cope with Nigerian accents: "John shapta won" is still read as John chapter 1.
+- Made to cope with Nigerian accents: "John shapta won" is still read as John chapter 1, and "Efficiency 2:12" as Ephesians 2:12.
 - Keeps a list of every verse called, behind the list button at the top.
 
 ## Put it on an iPhone
@@ -18,6 +20,15 @@ Press one button and your phone listens to the sermon. When the pastor calls a B
 4. In church, tap **Start listening** and leave the app open.
 
 iPhones stop a web app's microphone when the screen locks or another app opens, so the app keeps the screen awake while it listens.
+
+## Online helper
+
+It is off until you add your own Gemini key.
+
+1. Make a key at [Google AI Studio](https://aistudio.google.com/apikey).
+2. In the app, tap the list button, open **Listener settings** and paste the key.
+
+The key is kept only on that device and goes only to Google. When the app hears a possible call that is not clear, it sends a few seconds of sound and what it heard. On Gemini's free plan Google may use that data to improve its products; check [Google's terms](https://ai.google.dev/gemini-api/terms). If Google does not answer, the phone handles the call itself.
 
 ## Limits
 
@@ -40,6 +51,7 @@ npm test         # checks for the part that finds references
 | `js/reference.js` | Finds Bible references in text |
 | `js/audio.js` | Microphone, and cutting sound at pauses |
 | `js/listen-worker.js` | Moonshine and Whisper |
+| `js/online.js` | The online helper |
 | `js/app.js` | The screen |
 | `sw.js` | Offline use, and headers for faster listening |
 
