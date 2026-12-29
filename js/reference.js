@@ -164,6 +164,8 @@ const LIKE_NUMBER = { won: 'one', wan: 'one', wonu: 'one', tree: 'three', tri: '
 function repair(t) {
   const out = t.flatMap((w, i) => (w === 'with' && t[i + 1] === 'us' && isNumber(t[i + 2]) ? ['vas'] : w === 'us' && t[i - 1] === 'with' && isNumber(t[i + 1]) ? [] : [w]));
   for (let i = 0; i < out.length; i++) {
+    // "29 29" is one number heard twice
+    if (/^[2-9]\d$/.test(out[i]) && out[i] === out[i + 1]) out.splice(i + 1, 1);
     const w = out[i];
     if (!isChapterWord(w) && likeChapter(w) && isNumber(out[i + 1]) && i > 0 && readBook(out, i - 1)) out[i] = 'chapter';
     if (isChapterWord(out[i]) || isVerseWord(out[i])) {
@@ -261,9 +263,7 @@ export function findReferences(text, context, size) {
         const saidVerse = isVerseWord(t[k]) || dashed;
         if (chapterOk(book, chapter)) {
           const v = readVerses(saidVerse ? skipFiller(t, k + 1) : next, book, chapter);
-          // "Jeremiah 29 29" is one number heard twice; "John 3 3" is a real call.
-          const twice = v && !saidVerse && chapter >= 20 && v.verse === chapter;
-          if (v && !twice) { add(i, v.next, book, chapter, v.verse, v.end); i = v.next; continue; }
+          if (v) { add(i, v.next, book, chapter, v.verse, v.end); i = v.next; continue; }
           // "John one day..." is not John 1
           if (saidChapter || saidVerse || (!strict && t[j] !== 'one')) { add(i, next, book, chapter, null); i = next; continue; }
         } else if (digits && !saidVerse && !saidChapter) {
@@ -321,7 +321,7 @@ function splitRun(digits, book, chapterOk, verseOk) {
 export function unclearCall(text) {
   const t = repair(tokenize(text));
   return t.some((w, i) => isNumber(t[i + 1]) &&
-    (isVerseWord(w) || likeChapter(w) || (LIKE_VERSE.has(w) && isNumber(t[i - 1])) || (readBook(t, i) && !isNumber(w))));
+    (isNumber(w) || isVerseWord(w) || likeChapter(w) || (LIKE_VERSE.has(w) && isNumber(t[i - 1])) || readBook(t, i)));
 }
 
 export function formatRef({ book, chapter, verse, end }) {

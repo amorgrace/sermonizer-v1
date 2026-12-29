@@ -46,6 +46,7 @@ const cases = {
   'Genesis 1-3': 'Genesis 1',
   'Jeremiah 29 29': 'Jeremiah 29',
   'John 3 3': 'John 3:3',
+  'Jeremiah 29 29 11': 'Jeremiah 29:11',
   'Genesis 1 to 11': 'Genesis 1',
   'Revelation 2:29': 'Revelation 2:29',
   'Revelation 229': 'Revelation 2:29',
@@ -105,6 +106,6 @@ test('opening a verse by hand moves the place', () => {
 });
 
 test('knows when a call was heard badly', () => {
-  for (const x of ['I was asking about the judge up to a one versus one and', 'Chapter 13 verse 4.', 'the genesees chapter 2', 'verse two']) assert.ok(unclearCall(x), x);
+  for (const x of ['So 119, 105', 'I was asking about the judge up to a one versus one and', 'Chapter 13 verse 4.', 'the genesees chapter 2', 'verse two']) assert.ok(unclearCall(x), x);
   for (const x of ['', 'Thank you.', 'Hallelujah, praise the Lord', 'We have 3 services', 'God is first in one family']) assert.ok(!unclearCall(x), x);
 });

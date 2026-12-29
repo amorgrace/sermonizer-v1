@@ -27,7 +27,10 @@ export class Chunker {
     if (forced) this.quiet = 0;
     const loud = levels.filter((l) => l > Math.max(this.floor * 2, 0.002)).length;
     if (loud < 3) return;                    // under 0.3 s of sound: nothing was said
-    const piece = join(blocks);
+    // Long silence around the words makes the listener miss them, so keep only 0.3 s of it.
+    const spoken = (l) => l > Math.max(this.floor * 2, 0.002);
+    const from = Math.max(0, levels.findIndex(spoken) - 3), to = levels.findLastIndex(spoken) + 4;
+    const piece = join(blocks.slice(from, to));
     piece.forced = forced;                   // the speaker had not stopped, so a call may be cut in two
     this.onPiece(piece);
   }

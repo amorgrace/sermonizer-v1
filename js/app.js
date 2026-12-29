@@ -187,13 +187,13 @@ function settle(text, guess, context, at) {
   let refs = findReferences(text, null, size).refs;
   if (!refs.length && !guess && !/chapter/i.test(text)) refs = findReferences(text, context, size).refs;
   if (guess && refs.some((r) => key(r) === key(guess))) return;           // it agrees
-  const known = new Set(called.slice(0, 6).map(key));
-  refs = refs.filter((r) => !known.has(key(r)) && (r.verse || !guess));
+  const newest = refs.at(-1);
+  refs = unseen(refs).filter((r) => r.verse || !guess);
   if (!refs.length) return;
   note(text);
   if (guess?.guessed && called[0] && key(called[0]) === key(guess)) called.shift();
-  if (at === calls) { openCalls(refs); follower.moveTo(refs.at(-1)); }
-  else refs.forEach(remember);                // a newer verse is already open, so only list this one
+  if (at === calls && refs.at(-1) === newest) { openCalls(refs); follower.moveTo(refs.at(-1)); }
+  else refs.forEach(remember);                // a later verse is already open, so only list this one
 }
 let pending = null;
 function doubleCheck(audio, hint, guess) {
