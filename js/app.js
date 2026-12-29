@@ -101,8 +101,8 @@ const follower = new Follower(size);
 let held = null;                              // a piece that ended in the middle of a call
 let calls = 0;                                // goes up each time a new verse opens
 function note(text) {
-  $('heard').classList.add('any');
-  $('heard-last').textContent = text;
+  $('heard').hidden = false;
+  $('heard').textContent = text;
   const p = document.createElement('p');
   p.textContent = text;
   $('heard-all').prepend(p);
@@ -120,7 +120,7 @@ function letGo() {                            // nothing more came, so the call 
 function openCalls(refs) {
   refs.forEach(remember);
   const ref = refs.at(-1);
-  if (ref) { calls++; wholeChapter = false; $('sheet').close(); show(ref, { arrive: true }); }
+  if (ref) { calls++; wholeChapter = false; $('sheet').close(); $('heard-sheet').close(); show(ref, { arrive: true }); }
 }
 function hear(raw, audio) {
   const text = raw.replace(/\[[^\]]*\]|\([^)]*\)|♪/g, ' ').replace(/\s+/g, ' ').trim();
@@ -286,6 +286,7 @@ async function start() {
     });
     await mic.start();
     listening = true;
+    $('install').hidden = true;                // leave the room for the verse
     follower.reset(); before = null; held = null;
     loadFast();
     say(fast.ready ? 'Listening' : 'Listening. The first verse may take a little while.');
@@ -344,7 +345,12 @@ $('next').onclick = () => move(1);
 $('whole').onclick = () => { wholeChapter = !wholeChapter; show(shown); };
 $('open-list').onclick = () => $('sheet').showModal();
 $('close').onclick = () => $('sheet').close();
-$('sheet').onclick = (e) => { if (e.target === $('sheet')) $('sheet').close(); };   // a tap outside it
+$('heard').onclick = () => $('heard-sheet').showModal();
+$('heard-close').onclick = () => $('heard-sheet').close();
+for (const sheet of document.querySelectorAll('dialog')) {
+  sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };      // a tap outside it
+}
+$('install-close').onclick = () => { $('install').hidden = true; store.set('no-install', true); };
 $('clear').onclick = () => { called = []; store.set('called', called); drawList(); };
 $('find').onsubmit = (e) => {
   e.preventDefault();
@@ -387,7 +393,10 @@ async function open() {
   }
   const iPhone = /iPhone|iPad/.test(navigator.userAgent);
   const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  $('install').hidden = !(iPhone && !installed);
+  $('install').hidden = !iPhone || !!installed || store.get('no-install', false);
+  $('install-how').textContent = /CriOS/.test(navigator.userAgent)
+    ? 'Tap the Share button beside the web address, then Add to Home Screen. Open it from the new icon.'
+    : 'Tap Share (look under the three dots if you do not see it), then Add to Home Screen. Open it from the new icon.';
 
   let note = '';
   if (store.get('trying', null)) {

@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=9">
+<link rel="stylesheet" href="css/app.css?v=10">
 </head>
 <body>
 <div class="ribbon" id="ribbon" aria-hidden="true"></div>
@@ -32,7 +32,6 @@
 <main id="main">
   <section id="welcome">
     <p class="lead">Press the button when the sermon starts. When the pastor calls a verse, it opens here.</p>
-    <p class="note" id="install" hidden>First, put this on your home screen: tap <b>Share</b>, then <b>Add to Home Screen</b>. Open it from the new icon before you download the listener.</p>
     <p class="note">The sermon stays on your phone. It is not recorded or sent anywhere.</p>
   </section>
 
@@ -48,7 +47,11 @@
 </main>
 
 <footer>
-  <details id="heard"><summary><span id="heard-last"></span></summary><div id="heard-all"></div></details>
+  <div id="install" hidden>
+    <p><b>Put Sermonizer on your home screen.</b> <span id="install-how"></span></p>
+    <button type="button" id="install-close">Not now</button>
+  </div>
+  <button type="button" id="heard" hidden aria-label="Show everything it heard"></button>
   <p id="status" role="status"></p>
   <progress id="progress" max="1" value="0" hidden></progress>
   <div class="controls">
@@ -62,7 +65,7 @@
   <div class="called-head">
     <h3 id="sheet-title">Called so far</h3>
     <button type="button" id="clear">Clear</button>
-    <button type="button" id="close">Done</button>
+    <button type="button" class="done" id="close">Done</button>
   </div>
   <p class="note" id="none">No verse yet. Each one the pastor calls is kept here.</p>
   <ol id="list"></ol>
@@ -72,6 +75,13 @@
     <p class="note" id="speed"></p>
   </details>
 </dialog>
-<script type="module" src="js/app.js?v=9"></script>
+<dialog id="heard-sheet" aria-labelledby="heard-title">
+  <div class="called-head">
+    <h3 id="heard-title">What it heard</h3>
+    <button type="button" class="done" id="heard-close">Done</button>
+  </div>
+  <div id="heard-all"></div>
+</dialog>
+<script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

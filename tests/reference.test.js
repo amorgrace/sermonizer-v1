@@ -59,6 +59,13 @@ const cases = {
   'Colusions chapter 3 verse 2': 'Colossians 3:2',
   'Philepians chapter 4 fast 13': 'Philippians 4:13',
   'first Tessalonia chapter 5 verse 17': '1 Thessalonians 5:17',
+  'I meant John Shorter 3 verse 18.': 'John 3:18',
+  'John chapter three, verse eight in.': 'John 3:18',
+  'John chapter 3 verse 8 in the book': 'John 3:8',
+  'John chapter 0:00:00.000,0:00:00.000 John chapter 3': 'John 3',
+  'John chapter, not Shota, John chapter 3 verse 18.': 'John 3:18',
+  'Thessalonians chapter 5 verse 17': '1 Thessalonians 5:17',
+  'Corinthians chapter 13 verse 4': '1 Corinthians 13:4',
   // Not references
   'I need a job 2 times a week': '',
   'The numbers 10 and 20 came up': '',
@@ -106,6 +113,6 @@ test('opening a verse by hand moves the place', () => {
 });
 
 test('knows when a call was heard badly', () => {
-  for (const x of ['So 119, 105', 'I was asking about the judge up to a one versus one and', 'Chapter 13 verse 4.', 'the genesees chapter 2', 'verse two']) assert.ok(unclearCall(x), x);
+  for (const x of ['Um, says Salonia and Shop the truth as.', 'So 119, 105', 'I was asking about the judge up to a one versus one and', 'Chapter 13 verse 4.', 'the genesees chapter 2', 'verse two']) assert.ok(unclearCall(x), x);
   for (const x of ['', 'Thank you.', 'Hallelujah, praise the Lord', 'We have 3 services', 'God is first in one family']) assert.ok(!unclearCall(x), x);
 });

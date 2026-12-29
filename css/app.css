@@ -69,7 +69,7 @@ dialog::backdrop { background: rgb(20 12 8 / .45); }
 #none { margin: 1rem 0 0; }
 .called-head { position: sticky; top: -.5rem; background: var(--raised); display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 h3 { font: 600 1.1rem var(--serif); margin: 0 auto 0 0; }
-#close { border: 0; background: none; font-weight: 600; min-height: 2.75rem; padding: 0 0 0 1.25rem; }
+.done { border: 0; background: none; font-weight: 600; min-height: 2.75rem; padding: 0 0 0 1.25rem; }
 #clear { border: 0; background: none; color: var(--soft); min-height: 2.75rem; padding: 0 0 0 1rem; font-size: .9rem; }
 #list { list-style: none; margin: 0; padding: 0; }
 #list button { width: 100%; min-height: 3rem; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; padding: .5rem 0; display: flex; justify-content: space-between; gap: 1rem; font-family: var(--serif); font-size: 1.1rem; }
@@ -82,11 +82,12 @@ h3 { font: 600 1.1rem var(--serif); margin: 0 auto 0 0; }
 #settings b { display: block; }
 
 footer { border-top: 1px solid var(--line); background: var(--raised); max-width: none; padding: .6rem max(1.25rem, calc(50vw - 20.75rem)) calc(env(safe-area-inset-bottom) + .9rem); position: relative; z-index: 2; }
-#heard summary { list-style: none; cursor: pointer; color: var(--soft); font: italic 1rem/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.5rem; }
-#heard summary::-webkit-details-marker { display: none; }
-#heard:not(.any) { display: none; }
-#heard-all { max-height: 30vh; overflow-y: auto; font-size: .95rem; color: var(--soft); }
-#heard-all p { margin: .3rem 0; }
+#heard { display: block; width: 100%; border: 0; background: none; padding: 0; text-align: left; color: var(--soft); font: italic 1rem/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 2.25rem; }
+#heard-all p { margin: 0; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+#install { display: flex; align-items: center; gap: 1rem; padding: .2rem 0 .7rem; }
+#install p { margin: 0; font-size: .92rem; color: var(--soft); }
+#install b { color: var(--ink); }
+#install button { flex: none; min-height: 2.75rem; border: 1px solid var(--line); border-radius: .6rem; background: none; padding: 0 .8rem; font-size: .9rem; }
 #status { margin: 0 0 .6rem; font-size: .92rem; }
 #status:empty { display: none; }
 progress { width: 100%; height: .4rem; margin: 0 0 .75rem; display: block; accent-color: var(--ribbon); }

@@ -57,6 +57,7 @@ const ORDINAL_NUMBERS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, si
 
 function tokenize(text) {
   return text.toLowerCase()
+    .replace(/\d+:\d\d:\d\d(\.\d+)?/g, ' ')     // stray time stamps from the listener
     .replace(/[’']s\b/g, 's').replace(/[’']/g, '')
     .replace(/(\d)(?:\s*:\s*|\.)(\d)/g, '$1 : $2')
     .replace(/(\d)\s*[-–—]\s*(\d)/g, '$1 dash $2')
@@ -145,6 +146,9 @@ function readBook(t, i) {
     const book = singles.get(w);
     return { book, next: i + 1, strict: EVERYDAY.has(book) || EVERYDAY_WORDS.has(w) };
   }
+  // "Corinthians 13 verse 4" with no first or second: take the first that has the place
+  const either = numbered.get(w) ?? soundsLike(w, numberedKeys);
+  if (either && !['Kings', 'Peter', 'Timothy', 'Samuel'].includes(either)) return { book: at(`1 ${either}`), next: i + 1, strict: true, either: at(`2 ${either}`) };
   const near = soundsLike(w, singleKeys);
   return near === undefined ? null : { book: near, next: i + 1, strict: true };
 }
@@ -154,7 +158,7 @@ const isChapterWord = (w) => w === 'chapter' || w === 'chapters';
 const isVerseWord = (w) => w === 'verse' || w === 'verses' || w === 'vs' || w === ':';
 
 // Heard in place of "chapter" and "verse". Trusted only between a book and a number.
-const likeChapter = (w) => isChapterWord(w) || /^(ch|sh)[aeiou]+[pbk]+[a-z]*$/.test(w ?? '');
+const likeChapter = (w) => isChapterWord(w) || /^(ch|sh)[aeiou]+[pbkrt]+[a-z]*$/.test(w ?? '');
 const LIKE_VERSE = new Set(['vas', 'vass', 'vast', 'vest', 'verset', 'versus', 'vers', 'vessel', 'fas', 'fast', 'fasi', 'fati',
   'face', 'first', 'was', 'worse', 'bus', 'boss', 'bars', 'birth', 'version']);
 const COUNTED = new Set(['weeks', 'days', 'years', 'people', 'times', 'months', 'hours', 'minutes', 'men', 'women', 'things', 'of']);
@@ -170,6 +174,11 @@ function repair(t) {
     if (!isChapterWord(w) && likeChapter(w) && isNumber(out[i + 1]) && i > 0 && readBook(out, i - 1)) out[i] = 'chapter';
     if (isChapterWord(out[i]) || isVerseWord(out[i])) {
       if (out[i + 1] in LIKE_NUMBER) out[i + 1] = LIKE_NUMBER[out[i + 1]];
+    }
+    // "verse eight in." is eighteen, but "verse eight in the book" is eight
+    if (isNumber(w) && out[i + 1] === 'in' && (isVerseWord(out[i - 1]) || LIKE_VERSE.has(out[i - 1]) || isChapterWord(out[i - 1]))) {
+      const n = ONES[w] ?? Number(w), next = out[i + 2];
+      if (n >= 4 && n <= 9 && (next === undefined || isVerseWord(next) || isNumber(next) || next === 'and')) out.splice(i, 2, String(n + 10));
     }
     if (LIKE_VERSE.has(w) && isNumber(out[i + 1]) && !COUNTED.has(out[i + 2])) {
       let j = i - 1;
@@ -237,7 +246,8 @@ export function findReferences(text, context, size) {
   while (i < t.length) {
     const found = readBook(t, i);
     if (found) {
-      const { book, strict } = found;
+      const { strict } = found;
+      let { book } = found;
       let j = skipFiller(t, found.next);
       const saidChapter = isChapterWord(t[j]);
       if (saidChapter) j = skipFiller(t, j + 1);
@@ -255,6 +265,7 @@ export function findReferences(text, context, size) {
       const num = readBook(t, j) ? null : readNumber(t, j);
       if (num) {
         let [chapter, next, digits] = num;
+        if (found.either && !chapterOk(book, chapter)) book = found.either;
         let k = skipFiller(t, next);
         // "Romans 8-28" is 8:28 and "Revelation 2 to 29" is 2:29 (there is no chapter 29),
         // but "Genesis 1-3" and "Genesis 1 to 11" are left as chapters.
@@ -263,7 +274,7 @@ export function findReferences(text, context, size) {
         const saidVerse = isVerseWord(t[k]) || dashed;
         if (chapterOk(book, chapter)) {
           const v = readVerses(saidVerse ? skipFiller(t, k + 1) : next, book, chapter);
-          if (v) { add(i, v.next, book, chapter, v.verse, v.end); i = v.next; continue; }
+          if (v) { add(i, v.next, book, chapter, v.verse, v.end, !!found.either); i = v.next; continue; }
           // "John one day..." is not John 1
           if (saidChapter || saidVerse || (!strict && t[j] !== 'one')) { add(i, next, book, chapter, null); i = next; continue; }
         } else if (digits && !saidVerse && !saidChapter) {
@@ -320,6 +331,8 @@ function splitRun(digits, book, chapterOk, verseOk) {
 /** Could this text be a verse call that was badly heard, such as "judge up to one versus one"? */
 export function unclearCall(text) {
   const t = repair(tokenize(text));
+  // A long book name with nothing after it, such as "says Salonia and shop the truth"
+  if (t.some((w) => w.length >= 6 && (singles.has(w) || numbered.has(w) || soundsLike(w, numberedKeys) || soundsLike(w, singleKeys) !== undefined))) return true;
   return t.some((w, i) => isNumber(t[i + 1]) &&
     (isNumber(w) || isVerseWord(w) || likeChapter(w) || (LIKE_VERSE.has(w) && isNumber(t[i - 1])) || readBook(t, i)));
 }
