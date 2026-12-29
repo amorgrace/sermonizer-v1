@@ -458,6 +458,7 @@ async function open() {
   }
   const iPhone = /iPhone|iPad/.test(navigator.userAgent);
   const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  $('add-home').hidden = !!installed;
   $('install').hidden = !iPhone || !!installed || store.get('no-install', false);
   $('install-how').textContent = /CriOS/.test(navigator.userAgent)
     ? 'Tap the Share button beside the web address, then Add to Home Screen. Open it from the new icon.'
