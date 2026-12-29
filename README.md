@@ -45,4 +45,4 @@ When you change a file in `vendor/` or `data/`, raise the number in `CACHE` in `
 
 ## Credits
 
-Bible text from [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases). Speech recognition by [Whisper](https://github.com/openai/whisper) through [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0) and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT).
+Bible text from [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases). Speech recognition by [Whisper](https://github.com/openai/whisper) through [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0) and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). The "by amor" lettering is Cormorant Garamond (Open Font License).

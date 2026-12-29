@@ -1,3 +1,4 @@
+@font-face { font-family: Cormorant; font-style: italic; src: url(../fonts/cormorant-garamond-latin-400-italic.woff2) format('woff2'); font-display: swap; }
 :root {
   color-scheme: light dark;
   --paper: #f1e8d9; --raised: #f9f3e8; --ink: #2b211b; --soft: #6f5f52; --line: #d9cab4;
@@ -31,6 +32,7 @@ button { cursor: pointer; touch-action: manipulation; }
 
 header { display: flex; align-items: center; justify-content: space-between; padding-top: calc(env(safe-area-inset-top) + 1rem); padding-bottom: .5rem; }
 h1 { font: 600 1.05rem/1.2 var(--serif); margin: 0; }
+.by { font: italic 400 1.2rem/1 Cormorant, var(--serif); color: var(--warm); margin-left: .1rem; white-space: nowrap; }
 .versions { display: flex; border: 1px solid var(--line); border-radius: .6rem; overflow: hidden; }
 .versions button { border: 0; background: none; padding: 0 .85rem; min-height: 2.75rem; font-size: .85rem; color: var(--soft); }
 .versions button[aria-pressed=true] { background: var(--raised); color: var(--ink); font-weight: 600; }
