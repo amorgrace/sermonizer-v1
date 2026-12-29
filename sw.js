@@ -4,7 +4,7 @@ const CACHE = 'sermonizer-1';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/reference.js', 'js/audio.js',
   'js/recorder-worklet.js', 'js/listen-worker.js', 'data/kjv.json', 'data/bsb.json',
   'vendor/transformers.js', 'vendor/ort.wasm.min.mjs', 'vendor/ort-wasm-simd-threaded.mjs',
-  'vendor/ort-wasm-simd-threaded.wasm', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
+  'vendor/ort-wasm-simd-threaded.wasm', 'manifest.webmanifest', 'fonts/cormorant-garamond-latin-400-italic.woff2', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -33,7 +33,8 @@ self.addEventListener('fetch', (e) => {
     const saved = () => cache.match(e.request, { ignoreSearch: true });
     if (big) { const hit = await saved(); if (hit) return withHeaders(hit); }
     try {
-      const res = await fetch(e.request);
+      // Always ask the server for the newest page and style, never a stale browser copy.
+      const res = await fetch(big ? e.request : new Request(e.request.url, { cache: 'no-cache' }));
       if (res.ok) cache.put(e.request, res.clone());
       return withHeaders(res);
     } catch (err) {

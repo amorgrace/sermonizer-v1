@@ -234,6 +234,9 @@ document.addEventListener('visibilitychange', async () => {
   else { stop(); say('Listening paused while you were away. Press the button to carry on.'); }
 });
 
+// Refreshing or closing the page is not a crash.
+window.addEventListener('pagehide', () => store.set('trying', null));
+
 function drawButton() {
   const b = $('listen');
   b.dataset.on = listening;
