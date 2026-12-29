@@ -2,13 +2,13 @@
 
 Press one button and your phone listens to the sermon. When the pastor calls a Bible verse, it opens on the screen.
 
-<img src="docs/screen.png" width="300" alt="John 3:16 open in the app, with the verses called so far listed below it">
+<img src="docs/screen.png" width="300" alt="John 3:16 open in the app">
 
 - Understands "John chapter three verse sixteen", "Romans 8 28", "First Corinthians 13, 4 to 7", and "verse 17" on its own once a chapter has been called.
 - Moonshine, a small and quick listener, turns the speech into text on the phone itself. When a call was hard to hear, Whisper listens to it again. The sound is not recorded or sent anywhere, and there is no server.
 - KJV and Berean Standard Bible are built in. After the first download it works without internet.
 - Made to cope with Nigerian accents: "John shapta won" is still read as John chapter 1.
-- Keeps a list of every verse called.
+- Keeps a list of every verse called, behind the list button at the top.
 
 ## Put it on an iPhone
 

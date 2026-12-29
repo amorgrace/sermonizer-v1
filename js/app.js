@@ -77,7 +77,10 @@ function remember(ref) {
   drawList();
 }
 function drawList() {
-  $('called').hidden = !called.length;
+  $('none').hidden = called.length > 0;
+  $('clear').hidden = $('count').hidden = !called.length;
+  $('count').textContent = called.length;
+  $('open-list').setAttribute('aria-label', `Verses called so far: ${called.length}`);
   const today = new Date().toDateString();
   $('list').replaceChildren(...called.map((ref) => {
     const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('time');
@@ -87,7 +90,7 @@ function drawList() {
       : when.toLocaleDateString([], { day: 'numeric', month: 'short' });
     b.type = 'button';
     b.append(formatRef(ref), t);
-    b.onclick = () => { wholeChapter = false; follower.moveTo(ref); show(ref); };
+    b.onclick = () => { $('sheet').close(); wholeChapter = false; follower.moveTo(ref); show(ref); };
     li.append(b);
     return li;
   }));
@@ -117,7 +120,7 @@ function letGo() {                            // nothing more came, so the call 
 function openCalls(refs) {
   refs.forEach(remember);
   const ref = refs.at(-1);
-  if (ref) { calls++; wholeChapter = false; show(ref, { arrive: true }); }
+  if (ref) { calls++; wholeChapter = false; $('sheet').close(); show(ref, { arrive: true }); }
 }
 function hear(raw, audio) {
   const text = raw.replace(/\[[^\]]*\]|\([^)]*\)|♪/g, ' ').replace(/\s+/g, ' ').trim();
@@ -339,6 +342,9 @@ $('listen').onclick = () => {
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('whole').onclick = () => { wholeChapter = !wholeChapter; show(shown); };
+$('open-list').onclick = () => $('sheet').showModal();
+$('close').onclick = () => $('sheet').close();
+$('sheet').onclick = (e) => { if (e.target === $('sheet')) $('sheet').close(); };   // a tap outside it
 $('clear').onclick = () => { called = []; store.set('called', called); drawList(); };
 $('find').onsubmit = (e) => {
   e.preventDefault();

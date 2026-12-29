@@ -30,14 +30,16 @@ button { cursor: pointer; touch-action: manipulation; }
   transition: transform .18s ease-out;
 }
 
-header { display: flex; align-items: center; justify-content: space-between; padding-top: calc(env(safe-area-inset-top) + 1rem); padding-bottom: .5rem; }
-h1 { font: 600 1.05rem/1.2 var(--serif); margin: 0; }
+header { display: flex; align-items: center; gap: .5rem; padding-top: calc(env(safe-area-inset-top) + 1rem); padding-bottom: .5rem; }
+h1 { font: 600 1.05rem/1.2 var(--serif); margin: 0 auto 0 0; }
+#open-list { position: relative; border: 0; background: none; width: 2.75rem; height: 2.75rem; padding: 0; display: grid; place-items: center; color: var(--soft); }
+#count { position: absolute; top: .1rem; right: 0; min-width: 1.15rem; padding: 0 .25rem; border-radius: 1rem; background: var(--ribbon); color: var(--on-ribbon); font: 600 .72rem/1.15rem var(--sans); font-variant-numeric: tabular-nums; }
 .by { font: italic 400 .9rem/1 Cormorant, var(--serif); color: var(--warm); margin-left: .2rem; white-space: nowrap; }
 .versions { display: flex; border: 1px solid var(--line); border-radius: .6rem; overflow: hidden; }
 .versions button { border: 0; background: none; padding: 0 .85rem; min-height: 2.75rem; font-size: .85rem; color: var(--soft); }
 .versions button[aria-pressed=true] { background: var(--raised); color: var(--ink); font-weight: 600; }
 
-main { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-block: 1.25rem 2rem; -webkit-overflow-scrolling: touch; }
+main { display: flex; flex-direction: column; padding-inline: 3.25rem; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-block: 1.25rem 2rem; -webkit-overflow-scrolling: touch; }
 .lead { font: 400 1.75rem/1.35 var(--serif); margin: .5rem 0 1.5rem; text-wrap: pretty; }
 .note { color: var(--soft); margin: 0 0 1rem; font-size: .95rem; }
 .note b { color: var(--ink); }
@@ -50,20 +52,30 @@ main { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-block: 1
 #text p { margin: 0 0 .6em; text-wrap: pretty; }
 #text sup { font: 600 .55em var(--sans); color: var(--warm); margin-right: .35em; vertical-align: .55em; line-height: 0; }
 #text .on { background: color-mix(in srgb, var(--ribbon) 16%, transparent); border-radius: .3rem; box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--ribbon) 16%, transparent); }
+/* Centred while it fits, and still scrollable from the top when it does not. */
+#stage, #welcome { margin-block: auto; width: 100%; }
+#stage { text-align: center; }
+#stage:has(.chapter) { text-align: left; }
 #stage.arrive { animation: arrive .45s cubic-bezier(.2,.8,.3,1); }
 @keyframes arrive { from { opacity: 0; transform: translateY(-1rem); } }
 .steps { display: flex; gap: .5rem; margin-top: 1.25rem; }
 .steps button { flex: 1; min-height: 2.75rem; border: 1px solid var(--line); border-radius: .6rem; background: none; font-size: .9rem; padding: 0 .4rem; }
 
-#called { margin-top: 2.25rem; }
-.called-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
-h3 { font: 600 1rem var(--serif); margin: 0; }
+dialog { width: min(100%, 34rem); max-width: none; max-height: 80dvh; margin: auto auto 0; padding: .5rem 1.25rem calc(env(safe-area-inset-bottom) + 1rem); border: 0; border-radius: 1.1rem 1.1rem 0 0; background: var(--raised); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+dialog[open] { animation: rise .25s ease-out; }
+dialog::backdrop { background: rgb(20 12 8 / .45); }
+@keyframes rise { from { transform: translateY(2rem); opacity: 0; } }
+@media (min-width: 44rem) { dialog { margin: auto; border-radius: 1.1rem; } }
+#none { margin: 1rem 0 0; }
+.called-head { position: sticky; top: -.5rem; background: var(--raised); display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+h3 { font: 600 1.1rem var(--serif); margin: 0 auto 0 0; }
+#close { border: 0; background: none; font-weight: 600; min-height: 2.75rem; padding: 0 0 0 1.25rem; }
 #clear { border: 0; background: none; color: var(--soft); min-height: 2.75rem; padding: 0 0 0 1rem; font-size: .9rem; }
 #list { list-style: none; margin: 0; padding: 0; }
 #list button { width: 100%; min-height: 3rem; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; padding: .5rem 0; display: flex; justify-content: space-between; gap: 1rem; font-family: var(--serif); font-size: 1.1rem; }
 #list time { color: var(--soft); font: .85rem/1.7 var(--sans); font-variant-numeric: tabular-nums; }
 
-#settings { margin-top: 2.25rem; }
+#settings { margin-top: 1rem; }
 #settings summary { color: var(--soft); min-height: 2.75rem; line-height: 2.75rem; cursor: pointer; font-size: .95rem; }
 #settings label { display: flex; gap: .75rem; align-items: flex-start; padding: .6rem 0; }
 #settings input { width: 1.25rem; height: 1.25rem; accent-color: var(--ribbon); margin: .15rem 0 0; }
@@ -85,4 +97,4 @@ progress { width: 100%; height: .4rem; margin: 0 0 .75rem; display: block; accen
 #listen { flex: 1 1 11rem; height: 3.4rem; border: 0; border-radius: .8rem; background: var(--ribbon); color: var(--on-ribbon); font-weight: 600; padding: 0 1rem; }
 #listen[data-on=true] { background: var(--ink); color: var(--paper); }
 #listen:disabled { opacity: .6; }
-@media (prefers-reduced-motion: reduce) { .ribbon { transition: none; } #stage.arrive { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ribbon { transition: none; } #stage.arrive, dialog[open] { animation: none; } }
