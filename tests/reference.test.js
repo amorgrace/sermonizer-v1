@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { findReferences, formatRef, Follower, BOOKS } from '../js/reference.js';
+import { findReferences, formatRef, Follower, hintsAtVerse, BOOKS } from '../js/reference.js';
 
 const bible = JSON.parse(readFileSync(new URL('../data/kjv.json', import.meta.url)));
 const size = (b, c) => (c === undefined ? bible[b].length : bible[b][c - 1]?.length ?? 0);
@@ -35,6 +35,18 @@ const cases = {
   'Numbers chapter 6 verse 24': 'Numbers 6:24',
   'Habakuk 2 verse 2': 'Habakkuk 2:2',
   'Revelations 3 20': 'Revelation 3:20',
+  // Heard through a Nigerian accent
+  'Johns Shapta won with us won.': 'John 1:1',
+  'So I was asking about John Chabzang one verse one.': 'John 1:1',
+  'So I was asking about John Chaptown 1 verse 1.': 'John 1:1',
+  'and open your Bible to join chapter 3 verse 16.': 'John 3:16',
+  '1 Corinthians 13.4-7': '1 Corinthians 13:4–7',
+  'and Jeremiah 29. was 11. Also add': 'Jeremiah 29:11',
+  'Romans 8-28': 'Romans 8:28',
+  'Genesis 1-3': 'Genesis 1',
+  'Colusions chapter 3 verse 2': 'Colossians 3:2',
+  'Philepians chapter 4 fast 13': 'Philippians 4:13',
+  'first Tessalonia chapter 5 verse 17': '1 Thessalonians 5:17',
   // Not references
   'I need a job 2 times a week': '',
   'The numbers 10 and 20 came up': '',
@@ -42,6 +54,11 @@ const cases = {
   'My brother James said to Peter': '',
   'We have 3 services and 16 ushers': '',
   'John chapter 45': '',
+  'join 3 or 4 people': '',
+  'Come and join us, chapter members': '',
+  'We read John chapter 3 was 2 weeks ago': 'John 3',
+  'He won with us 1 time': '',
+  'the salunians, colusions, which one again': '',
   'verse 7': '',
 };
 for (const [heard, expected] of Object.entries(cases)) {
@@ -73,4 +90,9 @@ test('opening a verse by hand moves the place', () => {
   const f = new Follower(size);
   f.moveTo({ book: BOOKS.indexOf('Ruth'), chapter: 1 });
   assert.deepEqual(f.hear('verse 16').map(formatRef), ['Ruth 1:16']);
+});
+
+test('knows when a second listen backs up a verse call', () => {
+  for (const x of ['Johns Shapta won with us won', 'Romans is good', 'psalm twenty three', 'verse two']) assert.ok(hintsAtVerse(x), x);
+  for (const x of ['', '[Music]', 'you', 'Thank you.', 'Hallelujah, praise the Lord']) assert.ok(!hintsAtVerse(x), x);
 });

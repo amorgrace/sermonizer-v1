@@ -7,6 +7,7 @@ Press one button and your phone listens to the sermon. When the pastor calls a B
 - Understands "John chapter three verse sixteen", "Romans 8 28", "First Corinthians 13, 4 to 7", and "verse 17" on its own once a chapter has been called.
 - Whisper turns the speech into text on the phone itself. The sound is not recorded or sent anywhere, and there is no server.
 - KJV and Berean Standard Bible are built in. After the first download it works without internet.
+- Made to cope with Nigerian accents: "John shapta won" is still read as John chapter 1.
 - Keeps a list of every verse called.
 
 ## Put it on an iPhone
@@ -22,7 +23,8 @@ iPhones stop a web app's microphone when the screen locks or another app opens, 
 
 - It catches references that are called out. It does not yet recognise a verse that is quoted without its reference.
 - It reads speech in pieces of 4 to 12 seconds, so a verse opens a little after it is called.
-- Echo, loud music and distance from the speaker all lead to missed verses. If a phone struggles, choose the Lighter listener in settings.
+- Echo, loud music and distance from the speaker all lead to missed verses. If a phone struggles, choose a smaller listener in settings.
+- There are three listeners: Strongest (Whisper small, the default on computers), Sharper (base, the default on phones) and Lighter (tiny).
 
 ## Work on it
 

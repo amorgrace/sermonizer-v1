@@ -25,7 +25,7 @@ const SINGLE = {
   Hosea: 'hosea', Joel: 'joel', Amos: 'amos', Obadiah: 'obadiah', Jonah: 'jonah', Micah: 'micah',
   Nahum: 'nahum', Habakkuk: 'habakkuk habakuk habbakuk habacuc', Zephaniah: 'zephaniah',
   Haggai: 'haggai hagai', Zechariah: 'zechariah zachariah', Malachi: 'malachi malakai',
-  Matthew: 'matthew mathew matthews', Mark: 'mark', Luke: 'luke', John: 'john',
+  Matthew: 'matthew mathew matthews', Mark: 'mark', Luke: 'luke', John: 'john johns jon join joan jeon',
   Acts: 'acts act', Romans: 'romans roman', Galatians: 'galatians galatian',
   Ephesians: 'ephesians ephesian', Philippians: 'philippians philippian phillipians filipinos',
   Colossians: 'colossians colossian', Titus: 'titus', Philemon: 'philemon',
@@ -45,7 +45,7 @@ for (const [book, words] of Object.entries(NUMBERED)) for (const w of words.spli
 
 // Everyday words: "job 2" alone is not enough, "Job chapter 2" is.
 const EVERYDAY = new Set(['Numbers', 'Judges', 'Job'].map(at));
-const EVERYDAY_WORDS = new Set(['sam', 'act', 'roman', 'hebrew', 'king', 'gen']);
+const EVERYDAY_WORDS = new Set(['sam', 'act', 'roman', 'hebrew', 'king', 'gen', 'johns', 'join', 'joan', 'jeon']);
 
 const ONES = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
 const TEENS = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
@@ -59,7 +59,7 @@ function tokenize(text) {
   return text.toLowerCase()
     .replace(/[’']s\b/g, 's').replace(/[’']/g, '')
     .replace(/(\d)(?:\s*:\s*|\.)(\d)/g, '$1 : $2')
-    .replace(/(\d)\s*[-–—]\s*(\d)/g, '$1 to $2')
+    .replace(/(\d)\s*[-–—]\s*(\d)/g, '$1 dash $2')
     .replace(/[-–—]/g, ' ')
     .replace(/[^a-z0-9: ]+/g, ' ')
     .split(/\s+/).filter(Boolean);
@@ -97,6 +97,33 @@ function smallNumber(t, i) {
   return null;
 }
 
+// Accents bend the vowels most, so compare words by their consonants: "colusions" is Colossians.
+function soundKey(w) {
+  return w.replace(/ph/g, 'f').replace(/c(?=[ei])/g, 's').replace(/[cq]/g, 'k').replace(/[xz]/g, 's')
+    .replace(/th/g, 't').replace(/h/g, '').replace(/[aeiouy]+/g, 'a').replace(/(.)\1+/g, '$1');
+}
+function distance(a, b) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let x = 1; x <= a.length; x++) {
+    const next = [x];
+    for (let y = 1; y <= b.length; y++) next[y] = Math.min(row[y] + 1, next[y - 1] + 1, row[y - 1] + (a[x - 1] !== b[y - 1]));
+    row = next;
+  }
+  return row[b.length];
+}
+const longKeys = (map) => [...map].filter(([w]) => w.length >= 6).map(([w, book]) => [soundKey(w), book]).filter(([k]) => k.length >= 5);
+const singleKeys = longKeys(singles), numberedKeys = longKeys(numbered);
+function soundsLike(w, keys) {
+  if (!w || w.length < 6 || /\d/.test(w)) return undefined;
+  const key = soundKey(w);
+  let best, least = Infinity;
+  for (const [k, book] of keys) {
+    const d = distance(key, k);
+    if (d <= (k.length >= 8 ? 2 : 1) && d < least) { least = d; best = book; }
+  }
+  return best;
+}
+
 function readBook(t, i) {
   const w = t[i];
   let k = null, j = i;
@@ -107,8 +134,8 @@ function readBook(t, i) {
     if (t[j] === 'book' && t[j + 1] === 'of') j += 2;
     if (t[j] === 'epistle' && (t[j + 1] === 'of' || t[j + 1] === 'to')) j += 2;
     if (t[j] === 'the') j++;
-    const base = numbered.get(t[j]);
-    if (base && k <= (MAX_NUMBERED[base] ?? 2)) return { book: at(`${k} ${base}`), next: j + 1, strict: false };
+    const exact = numbered.get(t[j]), base = exact ?? soundsLike(t[j], numberedKeys);
+    if (base && k <= (MAX_NUMBERED[base] ?? 2)) return { book: at(`${k} ${base}`), next: j + 1, strict: !exact };
     return null;
   }
   if (w === 'song' && t[i + 1] === 'of' && /^(solomon|songs?)$/.test(t[i + 2] ?? '')) {
@@ -118,12 +145,42 @@ function readBook(t, i) {
     const book = singles.get(w);
     return { book, next: i + 1, strict: EVERYDAY.has(book) || EVERYDAY_WORDS.has(w) };
   }
-  return null;
+  const near = soundsLike(w, singleKeys);
+  return near === undefined ? null : { book: near, next: i + 1, strict: true };
 }
 
 const FILLER = new Set(['the', 'from', 'and', 'in', 'at', 'reading', 'starting', 'beginning', 'our', 'number', 'read', 'uh', 'um']);
 const isChapterWord = (w) => w === 'chapter' || w === 'chapters';
 const isVerseWord = (w) => w === 'verse' || w === 'verses' || w === 'vs' || w === ':';
+
+// Heard in place of "chapter" and "verse". Trusted only between a book and a number.
+const likeChapter = (w) => isChapterWord(w) || /^(ch|sh)[aeiou]+[pbk]+[a-z]*$/.test(w ?? '');
+const LIKE_VERSE = new Set(['vas', 'vass', 'vast', 'vest', 'verset', 'versus', 'vers', 'vessel', 'fas', 'fast', 'fasi', 'fati',
+  'face', 'first', 'was', 'worse', 'bus', 'boss', 'bars', 'birth', 'version']);
+const COUNTED = new Set(['weeks', 'days', 'years', 'people', 'times', 'months', 'hours', 'minutes', 'men', 'women', 'things', 'of']);
+const LIKE_NUMBER = { won: 'one', wan: 'one', wonu: 'one', tree: 'three', tri: 'three', ate: 'eight', sex: 'six', tin: 'ten' };
+
+// Rewrites "john shapta won with us won" as "john chapter one verse one".
+function repair(t) {
+  const out = t.flatMap((w, i) => (w === 'with' && t[i + 1] === 'us' && isNumber(t[i + 2]) ? ['vas'] : w === 'us' && t[i - 1] === 'with' && isNumber(t[i + 1]) ? [] : [w]));
+  for (let i = 0; i < out.length; i++) {
+    const w = out[i];
+    if (!isChapterWord(w) && likeChapter(w) && isNumber(out[i + 1]) && i > 0 && readBook(out, i - 1)) out[i] = 'chapter';
+    if (isChapterWord(out[i]) || isVerseWord(out[i])) {
+      if (out[i + 1] in LIKE_NUMBER) out[i + 1] = LIKE_NUMBER[out[i + 1]];
+    }
+    if (LIKE_VERSE.has(w) && isNumber(out[i + 1]) && !COUNTED.has(out[i + 2])) {
+      let j = i - 1;
+      while (j > 0 && i - j < 4 && isNumber(out[j])) j--;
+      if (j < i - 1 && (isChapterWord(out[j]) || readBook(out, j))) {
+        out[i] = 'verse';
+        if (out[i + 1] in LIKE_NUMBER) out[i + 1] = LIKE_NUMBER[out[i + 1]];
+      }
+    }
+  }
+  return out;
+}
+const isNumber = (w) => w !== undefined && (/^\d+$/.test(w) || w in ONES || w in TEENS || w in TENS || w in LIKE_NUMBER);
 
 function skipFiller(t, i, max = 3) {
   let j = i;
@@ -139,7 +196,7 @@ function skipFiller(t, i, max = 3) {
  *   verse is null for a whole chapter; start and stop are token positions.
  */
 export function findReferences(text, context, size) {
-  const t = tokenize(text);
+  const t = repair(tokenize(text));
   const refs = [];
   let ctx = context ? { ...context } : null;
   const chapterOk = (b, c) => c >= 1 && c <= size(b);
@@ -155,7 +212,7 @@ export function findReferences(text, context, size) {
     if (!first || !verseOk(book, chapter, first[0])) return null;
     let [verse, next] = first, end = verse;
     const joiner = t[next];
-    if (['to', 'through', 'till', 'until', 'and'].includes(joiner)) {
+    if (['to', 'dash', 'through', 'till', 'until', 'and'].includes(joiner)) {
       let j = next + 1;
       if (t[j] === 'verse') j++;
       const last = readNumber(t, j);
@@ -189,7 +246,9 @@ export function findReferences(text, context, size) {
       if (num) {
         let [chapter, next, digits] = num;
         let k = skipFiller(t, next);
-        const saidVerse = isVerseWord(t[k]);
+        // "Romans 8-28" is 8:28, but "Genesis 1-3" is left as a chapter.
+        const dashed = t[k] === 'dash' && Number(t[k + 1]) >= 10;
+        const saidVerse = isVerseWord(t[k]) || dashed;
         if (chapterOk(book, chapter)) {
           const v = readVerses(saidVerse ? skipFiller(t, k + 1) : next, book, chapter);
           if (v) { add(i, v.next, book, chapter, v.verse, v.end); i = v.next; continue; }
@@ -242,6 +301,12 @@ function splitRun(digits, book, chapterOk, verseOk) {
   }
   // 316 -> 3:16 before 31:6, because verses are more often two digits
   return options.find(([, v]) => v >= 10) ?? options[0] ?? null;
+}
+
+/** Is there anything in this text that could be a verse call, even badly heard? */
+export function hintsAtVerse(text) {
+  const t = repair(tokenize(text));
+  return t.some((w, i) => /^\d/.test(w) || isChapterWord(w) || isVerseWord(w) || readBook(t, i) !== null);
 }
 
 export function formatRef({ book, chapter, verse, end }) {

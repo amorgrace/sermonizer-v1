@@ -1,6 +1,6 @@
 // Microphone, plus cutting the sound into pieces at natural pauses.
 const RATE = 16000, BLOCK = 1600;            // blocks are 100 ms
-const MIN = 40, MAX = 120, PAUSE = 4;        // 4 s, 12 s, 0.4 s, in blocks
+const MIN = 40, MAX = 120, PAUSE = 6;        // 4 s, 12 s, 0.6 s, in blocks
 export const WINDOW = 28 * RATE;             // Whisper reads at most 30 s at a time
 
 export class Chunker {

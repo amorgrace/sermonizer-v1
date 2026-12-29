@@ -111,7 +111,10 @@ function hear(raw) {
 }
 
 // ---------- Whisper ----------
-let model = store.get('model', 'base');
+const LIGHTER = { small: 'base', base: 'tiny' };
+const NAMES = { small: 'Strongest', base: 'Sharper', tiny: 'Lighter' };
+if (store.get('edition', 1) < 2) { store.set('model', null); store.set('edition', 2); }
+let model = store.get('model', null) ?? (matchMedia('(pointer: fine)').matches ? 'small' : 'base');
 let worker = null, state = 'none';            // none, loading, ready
 let busy = false, waiting = [];
 const downloaded = () => store.get('downloaded', []).includes(model);
@@ -178,7 +181,7 @@ function queue(piece) {
   let n = waiting.reduce((s, p) => s + p.length, 0);
   if (n > WINDOW * 3 && state === 'ready') {
     while (n > WINDOW) n -= waiting.shift().length;
-    say(model === 'base' ? 'Your phone is falling behind. Try the Lighter listener in settings.' : 'Your phone is falling behind. Some words were skipped.');
+    say(LIGHTER[model] ? `Falling behind. Try the ${NAMES[LIGHTER[model]]} listener in settings.` : 'Falling behind. Some words were skipped.');
   }
   // While Whisper is still loading, keep only the last few minutes.
   while (n > WINDOW * 6) n -= waiting.shift().length;
@@ -307,10 +310,11 @@ async function open() {
   $('install').hidden = !(iPhone && !installed);
 
   let note = '';
-  if (store.get('trying', null) === 'base') {
-    model = 'tiny';
+  const crashed = store.get('trying', null);
+  if (LIGHTER[crashed]) {
+    model = LIGHTER[crashed];
     store.set('model', model);
-    note = 'The Sharper listener closed before it finished, so the app switched to the Lighter one.';
+    note = `The ${NAMES[crashed]} listener was too heavy here, so the app switched to the ${NAMES[model]} one.`;
   }
   store.set('trying', null);
   document.querySelector(`[name=model][value=${model}]`).checked = true;

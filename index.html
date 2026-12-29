@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=4">
+<link rel="stylesheet" href="css/app.css?v=5">
 </head>
 <body>
 <div class="ribbon" id="ribbon" aria-hidden="true"></div>
@@ -49,8 +49,9 @@
 
   <details id="settings">
     <summary>Listener settings</summary>
-    <label><input type="radio" name="model" value="base"> <span><b>Sharper</b> Hears better. About 80 MB.</span></label>
-    <label><input type="radio" name="model" value="tiny"> <span><b>Lighter</b> Faster, but misses more. About 45 MB.</span></label>
+    <label><input type="radio" name="model" value="small"> <span><b>Strongest</b> Best with accents. For a computer or a new phone. About 250 MB.</span></label>
+    <label><input type="radio" name="model" value="base"> <span><b>Sharper</b> Good for most phones. About 80 MB.</span></label>
+    <label><input type="radio" name="model" value="tiny"> <span><b>Lighter</b> Fastest, but misses more. About 45 MB.</span></label>
     <p class="note" id="speed"></p>
   </details>
 </main>
@@ -66,6 +67,6 @@
     <button type="button" id="listen">Start listening</button>
   </div>
 </footer>
-<script type="module" src="js/app.js?v=3"></script>
+<script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>
