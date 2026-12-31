@@ -1,7 +1,7 @@
 import { Follower, findReferences, formatRef, unclearCall, bookOnly, namesBook, BOOKS } from './reference.js';
 import { askOnline, findModel } from './online.js';
 import { Live, tryKey, SHARED_KEY } from './live.js';
-import { Chunker, Microphone, WINDOW, join } from './audio.js';
+import { Booster, Chunker, Microphone, WINDOW, join } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -102,11 +102,12 @@ function drawList() {
 const follower = new Follower(size);
 let held = null;                              // a piece that ended in the middle of a call
 let calls = 0;                                // goes up each time a new verse opens
-function note(text) {
+function note(text, by) {
   $('heard').hidden = false;
   $('heard').textContent = text;
   const p = document.createElement('p');
   p.textContent = text;
+  if (by) { const who = document.createElement('small'); who.textContent = by; p.append(who); }
   $('heard-all').prepend(p);
   while ($('heard-all').children.length > 60) $('heard-all').lastChild.remove();
 }
@@ -127,7 +128,7 @@ function openCalls(refs) {
 }
 function hear(raw, audio) {
   const text = raw.replace(/\[[^\]]*\]|\([^)]*\)|♪/g, ' ').replace(/\s+/g, ' ').trim();
-  if (text) note(text);
+  if (text) note(text, 'Phone');
   const place = follower.save();
   let refs = text ? follower.hear(text) : [];
   // "Corinthians chapter 1" may be the first half of "chapter 13". If the sound was cut
@@ -329,10 +330,12 @@ let shared = store.get('shared', null);       // null until the person has been 
 const useKey = () => liveKey ?? (shared ? SHARED_KEY : null);
 let live = null, liveFrom = 0, again = 0, failures = 0;
 let unread = [], sound = [], soundTo = 0, doneTo = 0;   // positions are in blocks of 100 ms
+let written = [];                              // stretches where live listening wrote words
 let guesses = new Set(), opened = new Set();             // verses in the sentence still being spoken
-const on = () => (live?.open ? 'Listening live' : 'Listening');
+const on = () => (live?.open ? 'Listening live'
+  : useKey() ? 'Listening on this phone. Live listening is not connected.' : 'Listening on this phone. Live listening is off.');
 function goLive(at) {
-  liveFrom = doneTo = at; guesses = new Set(); opened = new Set();
+  liveFrom = doneTo = at; written = []; guesses = new Set(); opened = new Set();
   const mine = live = new Live(useKey(), {
     open() { failures = 0; if (listening) say(on()); drawLive(); },
     words(text, final, until) { liveWords(text, final, liveFrom + Math.round(until * 10)); },
@@ -360,13 +363,21 @@ function feed(block) {
 /** True if the live listener is writing this piece down, so the phone does not have to. */
 function takenLive(piece) {
   if (piece.again || !live?.open || piece.from < liveFrom) return false;
-  if (piece.to > doneTo + 6) unread.push(piece);
+  if (piece.to > doneTo + 6) unread.push(piece); else if (nothingFor(piece)) return false;
   // Someone is speaking but nothing has come back: the network is gone, even if nobody said so.
-  if (Date.now() - live.heardAt > 5000) live.end();
+  if (Date.now() - live.heardAt > 8000) live.end();
   return true;
 }
+const nothingFor = (p) => !written.some((w) => w.from < p.to && w.to > p.from);
 function liveWords(text, final, until) {
-  if (final) { doneTo = until; unread = unread.filter((p) => p.to > until + 6); }
+  if (final) {
+    if (text) written = [...written, { from: doneTo, to: until }].slice(-20);
+    doneTo = until;
+    const done = unread.filter((p) => p.to <= until + 6);
+    unread = unread.filter((p) => p.to > until + 6);
+    // There was sound but it wrote nothing: let the phone try.
+    done.filter(nothingFor).forEach((p) => { p.again = true; queue(p); });
+  }
   if (!text) return;
   if (!final) {
     $('heard').hidden = false;
@@ -381,7 +392,7 @@ function liveWords(text, final, until) {
     openCalls(sure);
     return;
   }
-  note(text);
+  note(text, 'Live');
   const refs = follower.hear(text);
   // It changed its mind by the end of the sentence: take the wrong one off the list.
   const wrong = [...opened].filter((k) => !refs.some((r) => fullKey(r) === k));
@@ -411,8 +422,10 @@ async function start() {
   try {
     chunker = new Chunker(queue);
     unread = []; live?.end(); sound = []; soundTo = 0; again = 0; failures = 0;
+    const booster = new Booster();
     mic = new Microphone({
-      onBlock(block) {
+      onBlock(raw) {
+        const block = booster.push(raw);
         feed(block);
         const level = chunker.push(block);
         if (held && chunker.quiet >= 12 && !fast?.busy && !waiting.length) letGo();

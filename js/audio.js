@@ -39,6 +39,24 @@ export class Chunker {
   flush() { if (this.blocks.length) this.cut(this.blocks.length); }
 }
 
+/** Raises the sound of a speaker who is far away. Phones do not all do this by themselves. */
+export class Booster {
+  constructor() { this.speech = 0; this.gain = 1; }
+  push(block) {
+    let sum = 0, top = 0;
+    for (const s of block) { sum += s * s; top = Math.max(top, Math.abs(s)); }
+    // Follows the loudest talking of about the last 20 seconds, so pauses do not turn into hiss.
+    this.speech = Math.max(Math.sqrt(sum / block.length), this.speech * 0.995, 0.0004);
+    const want = Math.min(40, Math.max(1, 0.1 / this.speech));
+    // Up slowly, down at once, and never so far that the sound breaks.
+    const to = Math.min(this.gain + (want - this.gain) * (want < this.gain ? 1 : 0.15), 0.95 / Math.max(top, 0.0001));
+    const from = Math.min(this.gain, 0.95 / Math.max(top, 0.0001));
+    this.gain = Math.max(1, to);
+    if (from <= 1 && to <= 1) return block;
+    return block.map((s, i) => s * Math.max(1, from + (to - from) * i / block.length));
+  }
+}
+
 export function join(parts) {
   const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
