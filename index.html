@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=13">
+<link rel="stylesheet" href="css/app.css?v=14">
 </head>
 <body>
 <div class="ribbon" id="ribbon" aria-hidden="true"></div>
@@ -32,7 +32,7 @@
 <main id="main">
   <section id="welcome">
     <p class="lead">Press the button when the sermon starts. When the pastor calls a verse, it opens here.</p>
-    <p class="note">The sermon stays on your phone. Nothing is sent out unless you turn on live listening or the online helper.</p>
+    <p class="note">With live listening, the sound goes to Deepgram to be written down as you listen. You can choose to keep it on your phone instead.</p>
     <div id="add-home">
       <h2>Add it to your iPhone</h2>
       <ul>
@@ -80,10 +80,9 @@
   <details id="settings">
     <summary>Listener settings</summary>
     <label><input type="checkbox" id="double"> <span><b>Double-check unclear calls</b> Whisper listens again when a verse was hard to hear. About 80 MB more. Turn it off if this device struggles.</span></label>
-    <form id="live-form" class="helper">
-      <b>Live listening</b>
-      <p class="note">With internet, Deepgram writes the words as they are spoken, so verses open quicker. While it is on, <b>all the sound your phone hears goes to Deepgram</b>, not only the verse calls. If the network cuts, the phone carries on by itself.</p>
-      <p class="note"><a href="https://console.deepgram.com/signup" target="_blank" rel="noopener">Get a Deepgram key</a>, then paste it here. It is kept only on this device.</p>
+    <label class="line"><input type="checkbox" id="shared"> <span><b>Live listening</b> With internet, Deepgram writes the words as they are spoken, so verses open quicker. All the sound your phone hears goes to Deepgram, not only the verse calls. Turn it off to keep the sound on this phone.</span></label>
+    <form id="live-form" class="helper own">
+      <p class="note">Everybody shares one Deepgram credit. If it finishes, the phone listens by itself. You can <a href="https://console.deepgram.com/signup" target="_blank" rel="noopener">get your own Deepgram key</a> and paste it here. It is kept only on this device.</p>
       <div class="online-row">
         <input id="live-key" type="password" placeholder="Paste your Deepgram key" aria-label="Deepgram key" autocomplete="off">
         <button type="submit" id="live-save">Turn on</button>
@@ -105,6 +104,13 @@
     <p class="note" id="speed"></p>
   </details>
 </dialog>
+<dialog id="tell" aria-labelledby="tell-title">
+  <h3 id="tell-title">Before you start</h3>
+  <p>With live listening, all the sound your phone hears goes to Deepgram, an online service that writes the words down. Verses open quicker that way.</p>
+  <p class="note">You can keep the sound on your phone instead, which is slower. Change it any time in Listener settings.</p>
+  <button type="button" id="tell-live">Use live listening</button>
+  <button type="button" id="tell-phone">Keep it on my phone</button>
+</dialog>
 <dialog id="heard-sheet" aria-labelledby="heard-title">
   <div class="called-head">
     <h3 id="heard-title">What it heard</h3>
@@ -112,6 +118,6 @@
   </div>
   <div id="heard-all"></div>
 </dialog>
-<script type="module" src="js/app.js?v=13"></script>
+<script type="module" src="js/app.js?v=14"></script>
 </body>
 </html>

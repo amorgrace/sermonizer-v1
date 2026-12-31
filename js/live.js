@@ -1,5 +1,9 @@
-// Live listening through Deepgram, used only with internet and the owner's own key.
+// Live listening through Deepgram, used only with internet.
 // While it is on, all the microphone's sound goes to Deepgram and words come back as they are spoken.
+
+// The key everybody uses unless they paste their own. The owner chose to make it public, knowing
+// that anyone can copy it and use up the credit. When it stops working, the phone listens by itself.
+export const SHARED_KEY = 'c6d5788d369fe1549dce5047c77f77dda1abc480';
 
 const RATE = 16000;
 const SETTINGS = {

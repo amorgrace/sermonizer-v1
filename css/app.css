@@ -85,6 +85,12 @@ footer { border-top: 1px solid var(--line); background: var(--raised); max-width
 #heard { display: block; width: 100%; border: 0; background: none; padding: 0; text-align: left; color: var(--soft); font: italic 1rem/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 2.25rem; }
 #heard-all p { margin: 0; padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .helper { padding: .8rem 0 .4rem; border-top: 1px solid var(--line); }
+#settings .line { border-top: 1px solid var(--line); padding-top: .8rem; }
+.helper.own { border-top: 0; padding-top: 0; }
+#tell h3 { margin: 1rem 0 .5rem; }
+#tell p { margin: 0 0 .8rem; }
+#tell button { display: block; width: 100%; min-height: 3.2rem; margin-top: .6rem; border: 1px solid var(--line); border-radius: .8rem; background: none; font-weight: 600; }
+#tell #tell-live { border: 0; background: var(--ribbon); color: var(--on-ribbon); }
 .helper .note { margin: .2rem 0 .6rem; }
 .helper a { color: var(--warm); }
 .online-row { display: flex; gap: .5rem; }

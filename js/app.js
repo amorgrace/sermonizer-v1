@@ -1,6 +1,6 @@
 import { Follower, findReferences, formatRef, unclearCall, bookOnly, namesBook, BOOKS } from './reference.js';
 import { askOnline, findModel } from './online.js';
-import { Live, tryKey } from './live.js';
+import { Live, tryKey, SHARED_KEY } from './live.js';
 import { Chunker, Microphone, WINDOW, join } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -325,13 +325,15 @@ function queue(piece) {
 
 // ---------- Live listening ----------
 let liveKey = store.get('live', null);        // kept only on this device
+let shared = store.get('shared', null);       // null until the person has been told where the sound goes
+const useKey = () => liveKey ?? (shared ? SHARED_KEY : null);
 let live = null, liveFrom = 0, again = 0, failures = 0;
 let unread = [], sound = [], soundTo = 0, doneTo = 0;   // positions are in blocks of 100 ms
 let guesses = new Set(), opened = new Set();             // verses in the sentence still being spoken
 const on = () => (live?.open ? 'Listening live' : 'Listening');
 function goLive(at) {
   liveFrom = doneTo = at; guesses = new Set(); opened = new Set();
-  const mine = live = new Live(liveKey, {
+  const mine = live = new Live(useKey(), {
     open() { failures = 0; if (listening) say(on()); drawLive(); },
     words(text, final, until) { liveWords(text, final, liveFrom + Math.round(until * 10)); },
     end(wasOpen) {
@@ -340,16 +342,16 @@ function goLive(at) {
       // Whatever it had not finished writing down is read on the phone instead.
       const left = unread; unread = [];
       left.forEach((piece) => { piece.again = true; queue(piece); });
-      if (!listening) return;
+      if (!listening) return drawLive();
       failures++;
       again = Date.now() + Math.min(60000, 2000 * 2 ** failures);
       if (wasOpen) say('Live listening dropped. The phone is listening by itself.');
-      drawLive(!wasOpen && navigator.onLine ? 'Deepgram did not answer, so the phone is listening by itself. If this goes on, check your key and credit.' : undefined);
+      drawLive(!wasOpen && navigator.onLine ? `Deepgram did not answer, so the phone is listening by itself.${liveKey ? ' If this goes on, check your key and credit.' : ''}` : undefined);
     },
   });
 }
 function feed(block) {
-  if (!liveKey) return;
+  if (!useKey()) return;
   sound.push(block); soundTo++;
   if (sound.length > 160) sound.shift();
   if (!live && navigator.onLine && Date.now() > again) goLive(soundTo - 1);
@@ -395,9 +397,11 @@ function liveWords(text, final, until) {
 }
 const fullKey = (r) => `${key(r)} ${r.end}`;
 function drawLive(text) {
+  $('shared').checked = !!useKey();
+  $('shared').disabled = !!liveKey;
   $('live-key').hidden = $('live-save').hidden = !!liveKey;
   $('live-remove').hidden = !liveKey;
-  $('live-note').textContent = text ?? (!liveKey ? '' : live?.open ? 'On, and listening live now.' : 'On. It starts when you press Start listening with internet.');
+  $('live-note').textContent = text ?? (!useKey() ? '' : live?.open ? 'On, and listening live now.' : 'On. It starts when you press Start listening with internet.');
 }
 
 // ---------- Listening ----------
@@ -470,8 +474,16 @@ function drawButton() {
 $('listen').onclick = () => {
   if (listening) stop();
   else if (!fast && !have('fast')) { navigator.storage?.persist?.(); say('Starting the download'); loadFast(); }
+  else if (shared === null && !liveKey) $('tell').showModal();
   else start();
 };
+function choose(yes) {
+  shared = yes; store.set('shared', yes);
+  $('tell').close(); drawLive();
+  start();
+}
+$('tell-live').onclick = () => choose(true);
+$('tell-phone').onclick = () => choose(false);
 
 // ---------- Buttons ----------
 $('prev').onclick = () => move(-1);
@@ -531,8 +543,16 @@ $('live-form').onsubmit = async (e) => {
   if (!await tryKey(key)) return drawLive('Deepgram did not open with that key. Check your internet, then copy the whole key and paste it again.');
   liveKey = key; store.set('live', key);
   $('live-key').value = '';
+  live?.finish(); countFrom();
+  drawLive();
+};
+function countFrom() {                         // line up with the sound already heard
   again = 0; unread = []; sound = [];
   soundTo = chunker ? chunker.at + chunker.blocks.length : 0;
+}
+$('shared').onchange = () => {
+  shared = $('shared').checked; store.set('shared', shared);
+  if (shared) countFrom(); else live?.finish();
   drawLive();
 };
 $('live-remove').onclick = () => {
