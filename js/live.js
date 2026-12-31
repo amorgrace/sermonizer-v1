@@ -17,10 +17,10 @@ const NAMES = `Genesis Exodus Leviticus Numbers Deuteronomy Judges Ruth Chronicl
   Zephaniah Haggai Zechariah Malachi Matthew Acts Romans Corinthians Galatians Ephesians Philippians Colossians
   Thessalonians Timothy Titus Philemon Hebrews Jude Revelation chapter verse`.split(/\s+/);
 
-function address() {
-  const q = new URLSearchParams(SETTINGS);
+function address(scheme, { interim_results, endpointing, ...rest } = SETTINGS) {
+  const q = new URLSearchParams(scheme === 'wss' ? SETTINGS : rest);
   NAMES.forEach((n) => q.append('keyterm', n));
-  return `wss://api.deepgram.com/v1/listen?${q}`;
+  return `${scheme}://api.deepgram.com/v1/listen?${q}`;
 }
 function pcm(block) {
   const out = new DataView(new ArrayBuffer(block.length * 2));
@@ -32,7 +32,7 @@ function pcm(block) {
 export class Live {
   constructor(key, on) {
     this.on = on; this.open = false; this.over = false; this.early = []; this.heardAt = 0;
-    this.ws = new WebSocket(address(), ['token', key]);
+    this.ws = new WebSocket(address('wss'), ['token', key]);
     this.ws.binaryType = 'arraybuffer';
     this.timer = setTimeout(() => this.end(), 8000);
     this.ws.onopen = () => {
@@ -70,6 +70,16 @@ export class Live {
     try { this.ws.close(); } catch { /* already closed */ }
     this.on.end?.(open);
   }
+}
+
+/** Reads a few seconds again as one piece. It hears better this way than word by word. */
+export async function readAgain(key, audio) {
+  const res = await fetch(address('https'), {
+    method: 'POST', signal: AbortSignal.timeout(7000), body: pcm(audio),
+    headers: { Authorization: `Token ${key}`, 'Content-Type': 'application/octet-stream' },
+  });
+  if (!res.ok) throw Object.assign(new Error(`Error ${res.status}`), { status: res.status });
+  return (await res.json()).results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim() ?? '';
 }
 
 /** Browsers hide why a connection was refused, so this only says whether the key opened one. */

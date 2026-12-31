@@ -1,6 +1,6 @@
 import { Follower, findReferences, formatRef, unclearCall, bookOnly, namesBook, BOOKS } from './reference.js';
 import { askOnline, findModel } from './online.js';
-import { Live, tryKey, SHARED_KEY } from './live.js';
+import { Live, readAgain, tryKey, SHARED_KEY } from './live.js';
 import { Booster, Chunker, Microphone, WINDOW, join } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -128,9 +128,11 @@ function openCalls(refs) {
 }
 function hear(raw, audio) {
   const text = raw.replace(/\[[^\]]*\]|\([^)]*\)|♪/g, ' ').replace(/\s+/g, ' ').trim();
-  if (text) note(text, 'Phone');
   const place = follower.save();
   let refs = text ? follower.hear(text) : [];
+  // While live listening is on, the phone only fills gaps, so its guesses at plain words are not shown.
+  if (text && (refs.length || !live?.open)) note(text, 'Phone');
+  if (!refs.length && live?.open) { follower.restore(place); before = audio; return; }
   // "Corinthians chapter 1" may be the first half of "chapter 13". If the sound was cut
   // there, wait and read it again together with what comes next.
   const open = audio.forced && !audio.joined && refs.some((r) => r.stop >= follower.length);
@@ -197,13 +199,13 @@ function loadCareful() {
 }
 const key = (r) => `${r.book} ${r.chapter} ${r.verse}`;
 const HINTED = ['Mark', '2 Kings', 'Ephesians'].map((b) => BOOKS.indexOf(b));   // see HINT in listen-worker.js
-function settleText(text, job) {
+function settleText(text, job, by) {
   // Trust only calls where the book was named, or a bare "verse 5" when nothing was found before.
   let refs = findReferences(text, null, size).refs;
   if (!refs.length && !job.guess && !/chapter/i.test(text)) refs = findReferences(text, job.context, size).refs;
   // Whisper can repeat a book from its own hint. Believe those only if they were heard before too.
-  refs = refs.filter((r) => !HINTED.includes(r.book) || namesBook(job.text, r.book) || job.context?.book === r.book);
-  if (settle(refs, job)) note(text);
+  if (!by) refs = refs.filter((r) => !HINTED.includes(r.book) || namesBook(job.text, r.book) || job.context?.book === r.book);
+  if (settle(refs, job)) note(text, by);
 }
 function settle(refs, { guess, at, online }) {
   if (guess && refs.some((r) => key(r) === key(guess))) return false;     // it agrees
@@ -217,7 +219,7 @@ function settle(refs, { guess, at, online }) {
   else refs.forEach(remember);                // a later verse is already open, so only list this one
   return true;
 }
-let pending = null;
+let pending = null, readAfter = 0;
 function doubleCheck(audio, text, guess, unsure) {
   const job = {
     audio: before ? join([before, audio]) : audio, text, hint: !!text, guess, at: calls,
@@ -227,7 +229,11 @@ function doubleCheck(audio, text, guess, unsure) {
     if (!unsure || !careful?.ready) return;
     if (careful.busy) pending = job; else check(job);
   };
-  if (text && onlineNow()) checkOnline(job, offline); else offline();
+  if (text && onlineNow()) checkOnline(job, offline);
+  else if (text && unsure && live?.open && Date.now() > readAfter) {
+    readAfter = Date.now() + 4000;
+    readAgain(useKey(), job.audio).then((t) => settleText(t, job, 'Live, second listen'), offline);
+  } else offline();
 }
 
 // ---------- Online helper ----------
@@ -279,7 +285,8 @@ function loadFast() {
       got('fast');
       $('progress').hidden = true;
       say(listening ? on() : first ? 'Ready. It now works without internet.' : '');
-      drawButton(); pump(); loadCareful();
+      drawButton(); pump();
+      if (!useKey()) loadCareful();              // live listening does not need it, and it takes a lot of memory
     },
     text(d) {
       $('speed').textContent = `Last piece: ${d.seconds.toFixed(0)} s of sound read in ${d.took.toFixed(1)} s.`;
@@ -346,7 +353,7 @@ function goLive(at) {
       const left = unread; unread = [];
       left.forEach((piece) => { piece.again = true; queue(piece); });
       if (!listening) return drawLive();
-      failures++;
+      if (++failures > 1) loadCareful();
       again = Date.now() + Math.min(60000, 2000 * 2 ** failures);
       if (wasOpen) say('Live listening dropped. The phone is listening by itself.');
       drawLive(!wasOpen && navigator.onLine ? `Deepgram did not answer, so the phone is listening by itself.${liveKey ? ' If this goes on, check your key and credit.' : ''}` : undefined);
@@ -402,7 +409,7 @@ function liveWords(text, final, until) {
   }
   openCalls(refs.filter((r) => !opened.has(fullKey(r))));
   guesses = new Set(); opened = new Set();
-  const n = Math.min(sound.length, Math.max(30, soundTo - until + 80));
+  const n = Math.min(sound.length, Math.max(30, soundTo - until + 120));
   before = null;                               // the sound below already reaches back far enough
   checkAgain(text, refs, join(sound.slice(-n)));
 }
@@ -417,7 +424,10 @@ function drawLive(text) {
 
 // ---------- Listening ----------
 let listening = false, starting = false, mic = null, chunker = null, lock = null, drop = 0;
-async function start() {
+let wanted = false, tries = 0;                // wanted: the person has not pressed Stop
+async function start(back = false) {
+  wanted = true;
+  if (!back) tries = 0;
   starting = true; drawButton();
   try {
     chunker = new Chunker(queue);
@@ -432,23 +442,36 @@ async function start() {
         drop = Math.max(level, drop * 0.8);
         $('ribbon').style.setProperty('--drop', `${5.5 + Math.min(1, Math.sqrt(drop) * 2.2) * 11}rem`);
       },
-      onLost: () => { stop(); say('The microphone stopped. Press the button to carry on.'); },
+      onLost: comeBack,
     });
     await mic.start();
-    listening = true;
+    if (!wanted) { mic.stop(); throw new Error('stopped'); }
+    listening = true; setTimeout(() => { if (listening) tries = 0; }, 20000);
     $('install').hidden = true;                // leave the room for the verse
-    follower.reset(); before = null; held = null;
+    if (!back) follower.reset();
+    before = null; held = null;
     loadFast();
     say(fast.ready ? on() : 'Listening. The first verse may take a little while.');
     keepAwake();
   } catch (e) {
+    if (back && e.name !== 'NotAllowedError' && wanted) { starting = false; return comeBack(); }
+    wanted = false;
     say(e.name === 'NotAllowedError'
       ? 'The microphone is blocked. Allow it for this app in your phone settings, then try again.'
       : 'Could not open the microphone. Close other apps that use it, then try again.');
   }
   starting = false; drawButton();
 }
-function stop() {
+/** The phone ended the microphone by itself. Open it again as soon as it allows. */
+function comeBack() {
+  if (listening) pause();
+  if (tries >= 6) { wanted = false; drawButton(); return say('The microphone stopped. Press the button to carry on.'); }
+  say('The microphone stopped. Starting it again.'); drawButton();
+  if (document.hidden) return;                 // tried again when the person returns
+  setTimeout(() => { if (wanted && !listening && !starting && !document.hidden) start(true); }, 500 * 2 ** tries++);
+}
+function stop() { wanted = false; pause(); }
+function pause() {
   listening = false;
   chunker?.flush();
   live?.finish();
@@ -466,10 +489,11 @@ async function keepAwake() {
   } catch { if (listening) say('Listening. Keep your screen on, because the phone may lock by itself.'); }
 }
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden || !listening) return;
+  if (document.hidden) return;
+  if (!listening) { if (wanted && !starting) { tries = 0; comeBack(); } return; }
   keepAwake();
   if (await mic.wake()) say(on());
-  else { stop(); say('Listening paused while you were away. Press the button to carry on.'); }
+  else if (listening) { tries = 0; comeBack(); }
 });
 
 // Refreshing or closing the page is not a crash.
@@ -480,12 +504,13 @@ function drawButton() {
   b.dataset.on = listening;
   const loading = fast && !fast.ready;
   b.disabled = starting || (loading && !listening);
-  b.textContent = listening ? 'Stop listening'
+  b.textContent = listening || wanted ? 'Stop listening'
     : loading ? 'Getting ready'
     : have('fast') ? 'Start listening' : 'Download listener';
 }
 $('listen').onclick = () => {
   if (listening) stop();
+  else if (wanted && !starting) { stop(); say(''); }
   else if (!fast && !have('fast')) { navigator.storage?.persist?.(); say('Starting the download'); loadFast(); }
   else if (shared === null && !liveKey) $('tell').showModal();
   else start();

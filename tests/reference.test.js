@@ -136,3 +136,12 @@ test('knows the book even when the numbers cannot be right', () => {
   f.hear('Efficiency: 12:2 Efficiency');
   assert.deepEqual(f.hear('chapter 2 verse 12').map(formatRef), ['Ephesians 2:12']);
 });
+
+test('hears Hosea 11:10 as it was heard in church', () => {
+  assert.equal(read('Osea is level 10'), 'Hosea 11:10');
+  assert.equal(read('Osea chapter 11 verse 10'), 'Hosea 11:10');
+  assert.equal(read('Lord, say, Osea is level 20, level 20.'), 'Hosea 11');
+  assert.equal(read('John chapter level verse 25'), 'John 11:25');
+  assert.equal(read('the next level 20 people'), '');
+  assert.equal(read('take the job to another level 10 times'), '');
+});

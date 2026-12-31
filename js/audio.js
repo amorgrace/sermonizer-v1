@@ -88,7 +88,7 @@ export class Microphone {
   /** Phone calls and the lock screen pause the sound. True if it is running again. */
   async wake() {
     if (this.stream?.getAudioTracks()[0]?.readyState !== 'live') return false;
-    if (this.ctx.state !== 'running') await this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running') await Promise.race([this.ctx.resume().catch(() => {}), new Promise((r) => { setTimeout(r, 1500); })]);
     return this.ctx.state === 'running';
   }
   async stop() {

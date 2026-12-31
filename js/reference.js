@@ -22,7 +22,7 @@ const SINGLE = {
   Psalms: 'psalms psalm salm salms sam psalter', Proverbs: 'proverbs proverb',
   Ecclesiastes: 'ecclesiastes ecclesiaste', Isaiah: 'isaiah isaia esaias', Jeremiah: 'jeremiah',
   Lamentations: 'lamentations lamentation', Ezekiel: 'ezekiel', Daniel: 'daniel',
-  Hosea: 'hosea', Joel: 'joel', Amos: 'amos', Obadiah: 'obadiah', Jonah: 'jonah', Micah: 'micah',
+  Hosea: 'hosea osea ozea osia josea', Joel: 'joel', Amos: 'amos', Obadiah: 'obadiah', Jonah: 'jonah', Micah: 'micah',
   Nahum: 'nahum', Habakkuk: 'habakkuk habakuk habbakuk habacuc', Zephaniah: 'zephaniah',
   Haggai: 'haggai hagai', Zechariah: 'zechariah zachariah', Malachi: 'malachi malakai',
   Matthew: 'matthew mathew matthews', Mark: 'mark', Luke: 'luke', John: 'john johns jon join joan jeon',
@@ -177,7 +177,7 @@ const likeChapter = (w) => isChapterWord(w) || /^(ch|sh)[aeiou]+[pbkrt]+[a-z]*$/
 const LIKE_VERSE = new Set(['vas', 'vass', 'vast', 'vest', 'verset', 'versus', 'vers', 'vessel', 'fas', 'fast', 'fasi', 'fati',
   'face', 'first', 'was', 'worse', 'bus', 'boss', 'bars', 'birth', 'version']);
 const COUNTED = new Set(['weeks', 'days', 'years', 'people', 'times', 'months', 'hours', 'minutes', 'men', 'women', 'things', 'of']);
-const LIKE_NUMBER = { won: 'one', wan: 'one', wonu: 'one', tree: 'three', tri: 'three', ate: 'eight', sex: 'six', tin: 'ten' };
+const LIKE_NUMBER = { won: 'one', wan: 'one', wonu: 'one', tree: 'three', tri: 'three', ate: 'eight', sex: 'six', tin: 'ten', level: 'eleven' };
 
 // Rewrites "john shapta won with us won" as "john chapter one verse one".
 function repair(t) {
@@ -185,6 +185,11 @@ function repair(t) {
   for (let i = 0; i < out.length; i++) {
     // "29 29" is one number heard twice
     if (/^[2-9]\d$/.test(out[i]) && out[i] === out[i + 1]) out.splice(i + 1, 1);
+    // "Osea is level 10" is Hosea eleven ten
+    if (out[i] === 'level' && isNumber(out[i + 1])) {
+      const j = out[i - 1] === 'is' ? i - 2 : i - 1;
+      if (j >= 0 && (singles.has(out[j]) || numbered.has(out[j]))) { out.splice(j + 1, i - j, 'eleven'); i = j + 1; }
+    }
     const w = out[i];
     if (!isChapterWord(w) && likeChapter(w) && isNumber(out[i + 1]) && i > 0 && readBook(out, i - 1)) out[i] = 'chapter';
     if (isChapterWord(out[i]) || isVerseWord(out[i])) {
@@ -206,7 +211,7 @@ function repair(t) {
   }
   return out;
 }
-const isNumber = (w) => w !== undefined && (/^\d+$/.test(w) || w in ONES || w in TEENS || w in TENS || w in LIKE_NUMBER);
+const isNumber = (w) => w !== undefined && w !== 'level' && (/^\d+$/.test(w) || w in ONES || w in TEENS || w in TENS || w in LIKE_NUMBER);
 
 function skipFiller(t, i, max = 3) {
   let j = i;
