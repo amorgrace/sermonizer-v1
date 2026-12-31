@@ -7,7 +7,7 @@ Press one button and your phone listens to the sermon. When the pastor calls a B
 - Understands "John chapter three verse sixteen", "Romans 8 28", "First Corinthians 13, 4 to 7", and "verse 17" on its own once a chapter has been called.
 - Moonshine, a small and quick listener, turns the speech into text on the phone itself. When a call was hard to hear, Whisper listens to it again.
 - With internet, an optional online helper (Google Gemini) works out the calls the phone finds hard. Without internet, the phone does it alone.
-- There is no server. Sound stays on the phone unless you turn on the online helper.
+- There is no server. Sound stays on the phone unless you turn on live listening or the online helper.
 - KJV and Berean Standard Bible are built in. After the first download it works without internet.
 - Made to cope with Nigerian accents: "John shapta won" is still read as John chapter 1, and "Efficiency 2:12" as Ephesians 2:12.
 - Keeps a list of every verse called, behind the list button at the top.
@@ -20,6 +20,12 @@ Press one button and your phone listens to the sermon. When the pastor calls a B
 4. In church, tap **Start listening** and leave the app open.
 
 iPhones stop a web app's microphone when the screen locks or another app opens, so the app keeps the screen awake while it listens.
+
+## Live listening
+
+It is off until you add your own [Deepgram](https://console.deepgram.com/signup) key: tap the list button, open **Listener settings** and paste it.
+
+With internet, Deepgram writes the words down as they are spoken. All the sound the phone hears goes to Deepgram while you listen, silence included, and Deepgram bills by the minute. The app asks Deepgram not to keep the sound for training. If the connection drops, the phone reads what was missed, carries on by itself, and tries again a little later. The key is kept only on that device.
 
 ## Online helper
 
@@ -51,6 +57,7 @@ npm test         # checks for the part that finds references
 | `js/reference.js` | Finds Bible references in text |
 | `js/audio.js` | Microphone, and cutting sound at pauses |
 | `js/listen-worker.js` | Moonshine and Whisper |
+| `js/live.js` | Live listening |
 | `js/online.js` | The online helper |
 | `js/app.js` | The screen |
 | `sw.js` | Offline use, and headers for faster listening |

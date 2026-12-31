@@ -4,7 +4,7 @@ const MIN = 25, MAX = 80, PAUSE = 5;         // 2.5 s, 8 s, 0.5 s, in blocks
 export const WINDOW = 20 * RATE;             // the most sound to read in one go
 
 export class Chunker {
-  constructor(onPiece) { this.onPiece = onPiece; this.blocks = []; this.levels = []; this.floor = 0.01; this.quiet = 0; }
+  constructor(onPiece) { this.onPiece = onPiece; this.blocks = []; this.levels = []; this.floor = 0.01; this.quiet = 0; this.at = 0; }
   push(block) {
     let sum = 0;
     for (const s of block) sum += s * s;
@@ -23,7 +23,8 @@ export class Chunker {
     return level;
   }
   cut(n, forced = false) {
-    const blocks = this.blocks.splice(0, n), levels = this.levels.splice(0, n);
+    const blocks = this.blocks.splice(0, n), levels = this.levels.splice(0, n), start = this.at;
+    this.at += n;
     if (forced) this.quiet = 0;
     const loud = levels.filter((l) => l > Math.max(this.floor * 2, 0.002)).length;
     if (loud < 3) return;                    // under 0.3 s of sound: nothing was said
@@ -32,6 +33,7 @@ export class Chunker {
     const from = Math.max(0, levels.findIndex(spoken) - 3), to = levels.findLastIndex(spoken) + 4;
     const piece = join(blocks.slice(from, to));
     piece.forced = forced;                   // the speaker had not stopped, so a call may be cut in two
+    piece.from = start; piece.to = start + n;   // in blocks since listening began
     this.onPiece(piece);
   }
   flush() { if (this.blocks.length) this.cut(this.blocks.length); }

@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=12">
+<link rel="stylesheet" href="css/app.css?v=13">
 </head>
 <body>
 <div class="ribbon" id="ribbon" aria-hidden="true"></div>
@@ -32,7 +32,7 @@
 <main id="main">
   <section id="welcome">
     <p class="lead">Press the button when the sermon starts. When the pastor calls a verse, it opens here.</p>
-    <p class="note">The sermon stays on your phone. Nothing is sent out unless you turn on the online helper.</p>
+    <p class="note">The sermon stays on your phone. Nothing is sent out unless you turn on live listening or the online helper.</p>
     <div id="add-home">
       <h2>Add it to your iPhone</h2>
       <ul>
@@ -80,7 +80,18 @@
   <details id="settings">
     <summary>Listener settings</summary>
     <label><input type="checkbox" id="double"> <span><b>Double-check unclear calls</b> Whisper listens again when a verse was hard to hear. About 80 MB more. Turn it off if this device struggles.</span></label>
-    <form id="online-form">
+    <form id="live-form" class="helper">
+      <b>Live listening</b>
+      <p class="note">With internet, Deepgram writes the words as they are spoken, so verses open quicker. While it is on, <b>all the sound your phone hears goes to Deepgram</b>, not only the verse calls. If the network cuts, the phone carries on by itself.</p>
+      <p class="note"><a href="https://console.deepgram.com/signup" target="_blank" rel="noopener">Get a Deepgram key</a>, then paste it here. It is kept only on this device.</p>
+      <div class="online-row">
+        <input id="live-key" type="password" placeholder="Paste your Deepgram key" aria-label="Deepgram key" autocomplete="off">
+        <button type="submit" id="live-save">Turn on</button>
+        <button type="button" id="live-remove" hidden>Remove key</button>
+      </div>
+      <p class="note" id="live-note" role="status"></p>
+    </form>
+    <form id="online-form" class="helper">
       <b>Online helper</b>
       <p class="note">With internet, a stronger AI works out calls the phone finds hard. A few seconds of sound around each possible call go to Google Gemini. Without internet, the phone does it alone.</p>
       <p class="note"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a Gemini key</a>, then paste it here. It is kept only on this device.</p>
@@ -101,6 +112,6 @@
   </div>
   <div id="heard-all"></div>
 </dialog>
-<script type="module" src="js/app.js?v=12"></script>
+<script type="module" src="js/app.js?v=13"></script>
 </body>
 </html>

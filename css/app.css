@@ -79,14 +79,14 @@ h3 { font: 600 1.1rem var(--serif); margin: 0 auto 0 0; }
 #settings summary { color: var(--soft); min-height: 2.75rem; line-height: 2.75rem; cursor: pointer; font-size: .95rem; }
 #settings label { display: flex; gap: .75rem; align-items: flex-start; padding: .6rem 0; }
 #settings label input { width: 1.25rem; height: 1.25rem; accent-color: var(--ribbon); margin: .15rem 0 0; }
-#settings b { display: block; }
+#settings label b, .helper > b { display: block; }
 
 footer { border-top: 1px solid var(--line); background: var(--raised); max-width: none; padding: .6rem max(1.25rem, calc(50vw - 20.75rem)) calc(env(safe-area-inset-bottom) + .9rem); position: relative; z-index: 2; }
 #heard { display: block; width: 100%; border: 0; background: none; padding: 0; text-align: left; color: var(--soft); font: italic 1rem/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 2.25rem; }
 #heard-all p { margin: 0; padding: .6rem 0; border-bottom: 1px solid var(--line); }
-#online-form { padding: .8rem 0 .4rem; border-top: 1px solid var(--line); }
-#online-form .note { margin: .2rem 0 .6rem; }
-#online-form a { color: var(--warm); }
+.helper { padding: .8rem 0 .4rem; border-top: 1px solid var(--line); }
+.helper .note { margin: .2rem 0 .6rem; }
+.helper a { color: var(--warm); }
 .online-row { display: flex; gap: .5rem; }
 .online-row input { flex: 1; min-width: 0; width: auto; height: 2.9rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--paper); padding: 0 .8rem; font-size: 1rem; }
 .online-row button { flex: none; min-height: 2.9rem; border: 1px solid var(--line); border-radius: .6rem; background: none; padding: 0 1rem; font-weight: 600; }

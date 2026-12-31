@@ -1,5 +1,6 @@
 import { Follower, findReferences, formatRef, unclearCall, bookOnly, namesBook, BOOKS } from './reference.js';
 import { askOnline, findModel } from './online.js';
+import { Live, tryKey } from './live.js';
 import { Chunker, Microphone, WINDOW, join } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -121,7 +122,7 @@ function letGo() {                            // nothing more came, so the call 
 function openCalls(refs) {
   refs.forEach(remember);
   const ref = refs.at(-1);
-  if (ref && listening) say('Listening');
+  if (ref && listening) say(on());
   if (ref) { calls++; wholeChapter = false; $('sheet').close(); $('heard-sheet').close(); show(ref, { arrive: true }); }
 }
 function hear(raw, audio) {
@@ -138,8 +139,12 @@ function hear(raw, audio) {
     follower.restore(place);
     return;
   }
-  if (audio.joined) refs = unseen(refs);
+  if (audio.joined || audio.again) refs = unseen(refs);
   openCalls(refs);
+  checkAgain(text, refs, audio);
+  before = audio;
+}
+function checkAgain(text, refs, audio) {
   // Worth a second listen: nothing found where there might be a call, a chapter with no verse,
   // or a verse placed in the last book only because no book was heard.
   const last = refs.at(-1);
@@ -148,7 +153,6 @@ function hear(raw, audio) {
   if (unsure || (text && (last || /\d/.test(text)))) doubleCheck(audio, text, last, unsure);
   const book = refs.length ? null : bookOnly(text, size);
   if (book !== null) say(`Heard ${BOOKS[book]}. Listening for the chapter and verse.`);
-  before = audio;
 }
 
 // ---------- Listeners ----------
@@ -273,7 +277,7 @@ function loadFast() {
     ready() {
       got('fast');
       $('progress').hidden = true;
-      say(listening ? 'Listening' : first ? 'Ready. It now works without internet.' : '');
+      say(listening ? on() : first ? 'Ready. It now works without internet.' : '');
       drawButton(); pump(); loadCareful();
     },
     text(d) {
@@ -307,6 +311,7 @@ function pump() {
   fast.read(reading);
 }
 function queue(piece) {
+  if (takenLive(piece)) return;
   waiting.push(piece);
   let n = waiting.reduce((s, p) => s + p.length, 0);
   if (n > WINDOW * 3 && fast?.ready) {
@@ -318,14 +323,93 @@ function queue(piece) {
   pump();
 }
 
+// ---------- Live listening ----------
+let liveKey = store.get('live', null);        // kept only on this device
+let live = null, liveFrom = 0, again = 0, failures = 0;
+let unread = [], sound = [], soundTo = 0, doneTo = 0;   // positions are in blocks of 100 ms
+let guesses = new Set(), opened = new Set();             // verses in the sentence still being spoken
+const on = () => (live?.open ? 'Listening live' : 'Listening');
+function goLive(at) {
+  liveFrom = doneTo = at; guesses = new Set(); opened = new Set();
+  const mine = live = new Live(liveKey, {
+    open() { failures = 0; if (listening) say(on()); drawLive(); },
+    words(text, final, until) { liveWords(text, final, liveFrom + Math.round(until * 10)); },
+    end(wasOpen) {
+      if (live !== mine) return;
+      live = null;
+      // Whatever it had not finished writing down is read on the phone instead.
+      const left = unread; unread = [];
+      left.forEach((piece) => { piece.again = true; queue(piece); });
+      if (!listening) return;
+      failures++;
+      again = Date.now() + Math.min(60000, 2000 * 2 ** failures);
+      if (wasOpen) say('Live listening dropped. The phone is listening by itself.');
+      drawLive(!wasOpen && navigator.onLine ? 'Deepgram did not answer, so the phone is listening by itself. If this goes on, check your key and credit.' : undefined);
+    },
+  });
+}
+function feed(block) {
+  if (!liveKey) return;
+  sound.push(block); soundTo++;
+  if (sound.length > 160) sound.shift();
+  if (!live && navigator.onLine && Date.now() > again) goLive(soundTo - 1);
+  live?.send(block);
+}
+/** True if the live listener is writing this piece down, so the phone does not have to. */
+function takenLive(piece) {
+  if (piece.again || !live?.open || piece.from < liveFrom) return false;
+  if (piece.to > doneTo + 6) unread.push(piece);
+  // Someone is speaking but nothing has come back: the network is gone, even if nobody said so.
+  if (Date.now() - live.heardAt > 5000) live.end();
+  return true;
+}
+function liveWords(text, final, until) {
+  if (final) { doneTo = until; unread = unread.filter((p) => p.to > until + 6); }
+  if (!text) return;
+  if (!final) {
+    $('heard').hidden = false;
+    $('heard').textContent = text;
+    // Open a verse before the sentence ends, once it was written the same way twice.
+    const place = follower.save();
+    const refs = follower.hear(text).filter((r) => r.verse && !r.guessed);
+    follower.restore(place);
+    const sure = refs.filter((r) => guesses.has(fullKey(r)) && !opened.has(fullKey(r)));
+    guesses = new Set(refs.map(fullKey));
+    sure.forEach((r) => opened.add(fullKey(r)));
+    openCalls(sure);
+    return;
+  }
+  note(text);
+  const refs = follower.hear(text);
+  // It changed its mind by the end of the sentence: take the wrong one off the list.
+  const wrong = [...opened].filter((k) => !refs.some((r) => fullKey(r) === k));
+  if (wrong.length && refs.length) {
+    called = called.filter((c, i) => i > 3 || !wrong.includes(fullKey(c)));
+    store.set('called', called); drawList();
+  }
+  openCalls(refs.filter((r) => !opened.has(fullKey(r))));
+  guesses = new Set(); opened = new Set();
+  const n = Math.min(sound.length, Math.max(30, soundTo - until + 80));
+  before = null;                               // the sound below already reaches back far enough
+  checkAgain(text, refs, join(sound.slice(-n)));
+}
+const fullKey = (r) => `${key(r)} ${r.end}`;
+function drawLive(text) {
+  $('live-key').hidden = $('live-save').hidden = !!liveKey;
+  $('live-remove').hidden = !liveKey;
+  $('live-note').textContent = text ?? (!liveKey ? '' : live?.open ? 'On, and listening live now.' : 'On. It starts when you press Start listening with internet.');
+}
+
 // ---------- Listening ----------
 let listening = false, starting = false, mic = null, chunker = null, lock = null, drop = 0;
 async function start() {
   starting = true; drawButton();
   try {
     chunker = new Chunker(queue);
+    unread = []; live?.end(); sound = []; soundTo = 0; again = 0; failures = 0;
     mic = new Microphone({
       onBlock(block) {
+        feed(block);
         const level = chunker.push(block);
         if (held && chunker.quiet >= 12 && !fast?.busy && !waiting.length) letGo();
         drop = Math.max(level, drop * 0.8);
@@ -338,7 +422,7 @@ async function start() {
     $('install').hidden = true;                // leave the room for the verse
     follower.reset(); before = null; held = null;
     loadFast();
-    say(fast.ready ? 'Listening' : 'Listening. The first verse may take a little while.');
+    say(fast.ready ? on() : 'Listening. The first verse may take a little while.');
     keepAwake();
   } catch (e) {
     say(e.name === 'NotAllowedError'
@@ -350,6 +434,7 @@ async function start() {
 function stop() {
   listening = false;
   chunker?.flush();
+  live?.finish();
   if (held && !waiting.length && !fast?.busy) letGo();
   mic?.stop();
   lock?.release().catch(() => {}); lock = null;
@@ -366,7 +451,7 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !listening) return;
   keepAwake();
-  if (await mic.wake()) say('Listening');
+  if (await mic.wake()) say(on());
   else { stop(); say('Listening paused while you were away. Press the button to carry on.'); }
 });
 
@@ -408,7 +493,7 @@ $('find').onsubmit = (e) => {
   wholeChapter = false;
   follower.moveTo(refs[0]); remember(refs[0]); show(refs[0], { arrive: true });
   $('query').value = ''; $('query').blur();
-  say(listening ? 'Listening' : '');
+  say(listening ? on() : '');
 };
 document.querySelectorAll('[data-version]').forEach((b) => {
   b.onclick = async () => {
@@ -438,6 +523,23 @@ $('online-form').onsubmit = async (e) => {
   }
 };
 $('online-remove').onclick = () => { online = null; store.set('online', null); drawOnline('Removed from this device.'); };
+$('live-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const key = $('live-key').value.trim();
+  if (!key) return;
+  drawLive('Checking the key');
+  if (!await tryKey(key)) return drawLive('Deepgram did not open with that key. Check your internet, then copy the whole key and paste it again.');
+  liveKey = key; store.set('live', key);
+  $('live-key').value = '';
+  again = 0; unread = []; sound = [];
+  soundTo = chunker ? chunker.at + chunker.blocks.length : 0;
+  drawLive();
+};
+$('live-remove').onclick = () => {
+  liveKey = null; store.set('live', null);
+  live?.finish();
+  drawLive('Removed from this device.');
+};
 $('double').onchange = () => {
   double = $('double').checked;
   store.set('double', double);
@@ -472,7 +574,7 @@ async function open() {
   }
   store.set('trying', null);
   $('double').checked = double;
-  drawOnline();
+  drawOnline(); drawLive();
   drawVersions(); drawButton();
   try { await loadBible(version); } catch { return say('The Bible did not load. Check your internet and open the app again.'); }
   drawList();
